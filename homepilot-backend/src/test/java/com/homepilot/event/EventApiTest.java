@@ -174,4 +174,30 @@ class EventApiTest extends ApiTest {
         assertThat(page(loginAsMember(), "").get("items")).hasSize(1);
         mvc.perform(get("/api/v1/events")).andExpect(status().isUnauthorized());
     }
+
+    @Autowired com.homepilot.simulation.SimClock clock;
+    @Autowired com.homepilot.maintenance.RetentionJob retention;
+
+    @Test
+    void eventTimeIsSimulationTimeAndRetentionUsesIt() throws Exception {
+        java.time.Instant realNow = clock.now();
+        java.time.Instant simTime = java.time.Instant.parse("2031-06-15T19:00:00Z");
+        long lamp = id("devices", "Salon Lambası");
+        try {
+            clock.set(simTime.minus(java.time.Duration.ofDays(91)));
+            events.insert(lamp, ActorType.SIMULATION, null, "SET_POWER", BooleanNode.FALSE);
+            clock.set(simTime);
+            events.insert(lamp, ActorType.SIMULATION, null, "SET_POWER", BooleanNode.TRUE);
+
+            mvc.perform(get("/api/v1/events").session(loginAsMember()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[0].createdAt").value("2031-06-15T19:00:00Z"));
+
+            retention.run();
+            assertThat(jdbc.sql("select count(*) from device_events").query(Long.class).single())
+                    .isEqualTo(1L);
+        } finally {
+            clock.set(realNow);
+        }
+    }
 }

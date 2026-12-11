@@ -1,5 +1,7 @@
 package com.homepilot.event;
 
+import com.homepilot.simulation.SimClock;
+import java.sql.Timestamp;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,23 +15,26 @@ public class DeviceEventRepository {
 
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
+    private final SimClock clock;
 
-    public DeviceEventRepository(JdbcClient jdbc, ObjectMapper mapper) {
+    public DeviceEventRepository(JdbcClient jdbc, ObjectMapper mapper, SimClock clock) {
         this.jdbc = jdbc;
         this.mapper = mapper;
+        this.clock = clock;
     }
 
     public void insert(
             long deviceId, ActorType actorType, Long actorId, String action, JsonNode payload) {
         jdbc.sql(
                         """
-                        insert into device_events (device_id, actor_type, actor_id, action, payload)
-                        values (:deviceId, :actorType, :actorId, :action, cast(:payload as jsonb))\
+                        insert into device_events (device_id, actor_type, actor_id, action, payload, created_at)
+                        values (:deviceId, :actorType, :actorId, :action, cast(:payload as jsonb), :createdAt)\
                         """)
                 .param("deviceId", deviceId)
                 .param("actorType", actorType.name())
                 .param("actorId", actorId)
                 .param("action", action)
+                .param("createdAt", Timestamp.from(clock.now()))
                 .param("payload", payload == null ? null : mapper.writeValueAsString(payload))
                 .update();
     }

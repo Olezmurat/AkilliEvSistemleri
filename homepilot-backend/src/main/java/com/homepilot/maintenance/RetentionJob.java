@@ -4,7 +4,6 @@ import com.homepilot.sensor.SensorReadingRepository;
 import com.homepilot.simulation.SimClock;
 import java.sql.Timestamp;
 import java.time.Duration;
-import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -37,7 +36,7 @@ public class RetentionJob {
         int deletedReadings = readings.deleteBefore(clock.now().minus(READINGS_TTL));
         int deletedEvents =
                 jdbc.sql("delete from device_events where created_at < :c")
-                        .param("c", Timestamp.from(Instant.now().minus(EVENTS_TTL)))
+                        .param("c", Timestamp.from(clock.now().minus(EVENTS_TTL)))
                         .update();
         log.info(
                 "Veri temizliği: {} ölçüm, {} cihaz olayı silindi", deletedReadings, deletedEvents);

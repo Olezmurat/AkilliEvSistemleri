@@ -28,8 +28,8 @@ class RetentionJobTest extends IntegrationTest {
 
         insertReading(sensor, simNow.minus(Duration.ofDays(31)));
         insertReading(sensor, simNow.minus(Duration.ofDays(29)));
-        insertEvent(device, Instant.now().minus(Duration.ofDays(91)));
-        insertEvent(device, Instant.now().minus(Duration.ofDays(89)));
+        insertEvent(device, simNow.minus(Duration.ofDays(91)));
+        insertEvent(device, simNow.minus(Duration.ofDays(89)));
 
         job.run();
 
