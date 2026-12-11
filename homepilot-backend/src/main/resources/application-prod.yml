@@ -1,0 +1,11 @@
+# Üretim: HTTPS arkasında çalışır; admin bilgileri ortam değişkenlerinden gelir.
+server:
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+logging:
+  structured:
+    format:
+      console: ecs
