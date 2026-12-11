@@ -27,7 +27,7 @@ export function SensorChart({
   range: ReadingRange
 }) {
   const data: Row[] = points.map((p) => ({ ...p, band: [p.min, p.max] }))
-  const tick = range === '24h' ? formatTime : formatDayTime
+  const tick = range === '7d' ? formatDayTime : formatTime
   const value = (v: number) => `${formatNumber(v, 1)} ${unit}`.trim()
 
   return (
@@ -52,6 +52,7 @@ export function SensorChart({
           />
           <YAxis
             domain={['auto', 'auto']}
+            allowDecimals={false}
             width={40}
             tickFormatter={(v: number) => formatNumber(v, 0)}
             tick={AXIS_TICK}

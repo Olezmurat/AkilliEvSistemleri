@@ -176,6 +176,7 @@
                     <include>com.homepilot.auth</include>
                     <include>com.homepilot.user</include>
                     <include>com.homepilot.push</include>
+                    <include>com.homepilot.demo</include>
                   </includes>
                   <limits>
                     <limit>

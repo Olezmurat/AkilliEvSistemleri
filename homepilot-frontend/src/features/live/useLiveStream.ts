@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { AutomationFired, Device, Room, Sensor, SimulationStatus } from '../../api/types'
+import type { AutomationFired, DemoState, Device, Room, Sensor, SimulationStatus } from '../../api/types'
 import { useToast } from '../../components/toast'
 import { AUTOMATIONS_KEY } from '../automations/useAutomations'
 import { ME_KEY } from '../auth/useMe'
+import { DEMO_KEY } from '../demo/useDemo'
 import { replaceDevice, ROOMS_KEY } from '../devices/useRooms'
 import { refreshEvents } from '../events/useEvents'
 import { replaceSensor, replaceSensorInRooms, SENSORS_KEY } from '../sensors/useSensors'
@@ -53,6 +54,12 @@ export function useLiveStream() {
           message: fired.message ?? `‘${fired.ruleName}’ otomasyonu çalıştı`,
           level: fired.level ?? 'INFO',
         })
+      })
+      source.addEventListener('demo.updated', (e) => {
+        const state = JSON.parse((e as MessageEvent<string>).data) as DemoState
+        queryClient.setQueryData(DEMO_KEY, state)
+        // Sunum adımı ölçümleri değiştirdi: grafik 60 sn beklemeden tazelensin.
+        void queryClient.invalidateQueries({ queryKey: ['readings'] })
       })
       source.addEventListener('simulation.updated', (e) => {
         const status = JSON.parse((e as MessageEvent<string>).data) as SimulationStatus

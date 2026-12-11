@@ -65,6 +65,7 @@ function setup(
   for (const s of [salonTemp, salonHumidity, outdoor]) {
     routes[readingsUrl(s.id, '2026-12-10T12:00:00.000Z')] = handler(`${s.id}/24h`)
     routes[readingsUrl(s.id, '2026-12-04T12:00:00.000Z')] = handler(`${s.id}/7d`)
+    routes[readingsUrl(s.id, '2026-12-11T11:00:00.000Z')] = handler(`${s.id}/1h`)
   }
   mockApi(routes)
   renderWithProviders(<HistoryPage />)
@@ -99,6 +100,15 @@ describe('HistoryPage', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '7 gün' }))
     await waitFor(() => expect(requested).toContain('2/7d'))
+  })
+
+  it('oneHourRangeQueriesLastHour', async () => {
+    const requested = setup()
+    await waitFor(() => expect(requested).toContain('1/24h'))
+
+    await userEvent.click(screen.getByRole('button', { name: '1 saat' }))
+
+    await waitFor(() => expect(requested).toContain('1/1h'))
   })
 
   it('showsEmptyState', async () => {

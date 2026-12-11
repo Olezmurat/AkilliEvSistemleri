@@ -1,0 +1,15 @@
+# Yalnızca ders sunumu (yerel): sunum modu açık, ayrı veritabanı. Üretimde kullanılmaz.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/homepilot_sunum}
+homepilot:
+  admin:
+    username: ${HOMEPILOT_ADMIN_USERNAME:admin}
+    password: ${HOMEPILOT_ADMIN_PASSWORD:evsahibi123}
+  demo:
+    enabled: true
+    member-password: ${HOMEPILOT_DEMO_MEMBER_PASSWORD:uye123}
+  push:
+    public-key: ${HOMEPILOT_VAPID_PUBLIC_KEY:BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw}
+    private-key: ${HOMEPILOT_VAPID_PRIVATE_KEY:2OvHAvtYl_kvylten_oQ10QTM22zMC0BNOg4iDZq1Iw}
+    subject: ${HOMEPILOT_VAPID_SUBJECT:mailto:dev@homepilot.local}

@@ -207,3 +207,18 @@ export interface PushSubscriptionInfo {
   endpoint: string
   level: PushLevel
 }
+
+/** Sunum modunun bir adımı (yalnızca sunum profilinde). */
+export interface DemoStep {
+  title: string
+  hint: string
+  say: string
+}
+
+/** Sunum durumu: step hazırlıktan sonra 0, ardından uygulanan son adım (1–7). */
+export interface DemoState {
+  active: boolean
+  step: number
+  running: boolean
+  steps: DemoStep[]
+}

@@ -6,6 +6,7 @@ import { ToastProvider } from './components/Toaster'
 import { LoginPage } from './features/auth/LoginPage'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { useLiveStream } from './features/live/useLiveStream'
+import { DemoPanel } from './features/demo/DemoPanel'
 import { DashboardPage } from './pages/DashboardPage'
 
 // Grafik kütüphanesi büyük: yalnızca grafik sayfası açılınca indirilir.
@@ -16,7 +17,12 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 /** Oturum açılmış tüm sayfalar: canlı akış sayfa geçişlerinde kopmadan tek bağlantı olarak kalır. */
 function SignedInLayout() {
   useLiveStream()
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      <DemoPanel />
+    </>
+  )
 }
 
 const loading = <p className="p-8 text-sm text-neutral-500">Yükleniyor…</p>

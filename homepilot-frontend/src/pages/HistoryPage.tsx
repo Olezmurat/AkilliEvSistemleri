@@ -64,6 +64,7 @@ export default function HistoryPage() {
                 value={range}
                 onChange={setRange}
                 options={[
+                  { value: '1h', label: '1 saat' },
                   { value: '24h', label: '24 saat' },
                   { value: '7d', label: '7 gün' },
                 ]}
