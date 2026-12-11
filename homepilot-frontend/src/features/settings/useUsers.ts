@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import type { User, UserCreate, UserUpdate } from '../../api/types'
+import type { Me, User, UserCreate, UserUpdate } from '../../api/types'
+import { ME_KEY } from '../auth/useMe'
 
 export const USERS_KEY = ['users'] as const
 
@@ -21,7 +22,14 @@ export function useUpdateUser() {
   return useMutation({
     mutationFn: ({ id, input }: { id: number; input: UserUpdate }) =>
       api<User>(`/users/${id}`, { method: 'PUT', body: JSON.stringify(input) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
+    onSuccess: (user) => {
+      void queryClient.invalidateQueries({ queryKey: USERS_KEY })
+      // Kendi kaydını düzenleyen ev sahibinin adı ve rolü hemen güncellenir (rolünü düşürdüyse
+      // Ayarlar kapanır).
+      if (queryClient.getQueryData<Me | null>(ME_KEY)?.id === user.id) {
+        void queryClient.invalidateQueries({ queryKey: ME_KEY })
+      }
+    },
   })
 }
 
