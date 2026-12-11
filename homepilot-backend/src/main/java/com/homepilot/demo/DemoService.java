@@ -19,14 +19,19 @@ import com.homepilot.simulation.HomeState;
 import com.homepilot.simulation.SimulationSettings;
 import com.homepilot.simulation.SimulationTicker;
 import com.homepilot.simulation.model.OutdoorProfile;
+import com.homepilot.simulation.model.Rng;
 import com.homepilot.user.Role;
 import com.homepilot.user.UserRepository;
+import jakarta.annotation.PreDestroy;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,6 +51,13 @@ public class DemoService {
 
     static final String PREFIX = "Sunum: ";
     static final String NOT_STARTED = "Sunum başlatılmadı";
+    static final String FINISHED = "Sunum bitti";
+    static final String RUNNING = "Adım sürüyor";
+
+    /** 4. adımda ısınmanın gösterildiği simüle dakika sayısı. */
+    static final int HEATING_MINUTES = 20;
+
+    private static final Logger log = LoggerFactory.getLogger(DemoService.class);
     static final String MEMBER_USERNAME = "uye";
     static final LocalTime START_TIME = LocalTime.of(17, 55);
     static final long SEED = 42;
@@ -63,8 +75,11 @@ public class DemoService {
     private final EventBus bus;
     private final DemoProperties props;
 
-    private boolean active;
-    private int step;
+    // Okumalar kilitsiz (ısınma iş parçacığı bitişte kilit beklemeden yayınlar); yazmalar kilitli.
+    private volatile boolean active;
+    private volatile int step;
+    private volatile boolean running;
+    private Thread heating;
 
     public DemoService(
             SimulationTicker ticker,
@@ -89,14 +104,15 @@ public class DemoService {
         this.props = props;
     }
 
-    public synchronized DemoState state() {
-        return new DemoState(active, step, false, DemoScenario.STEPS);
+    public DemoState state() {
+        return new DemoState(active, step, running, DemoScenario.STEPS);
     }
 
     /**
      * Evi sunumun başlangıç durumuna getirir. Her çağrıda aynı durum (saat yalnızca ileri gider).
      */
     public synchronized DemoState start() throws Exception {
+        stopHeating();
         // 1) Rastgelelik ve simülasyon
         ticker.setScripted(true);
         Random random = new Random(SEED);
@@ -140,13 +156,96 @@ public class DemoService {
         return publish();
     }
 
+    /** Sıradaki adımı uygular; bir adım iki kez uygulanmaz. */
     public synchronized DemoState next() throws Exception {
-        throw new ConflictException(NOT_STARTED);
+        if (!active) {
+            throw new ConflictException(NOT_STARTED);
+        }
+        if (running) {
+            throw new ConflictException(RUNNING);
+        }
+        if (step >= DemoScenario.STEPS.size()) {
+            throw new ConflictException(FINISHED);
+        }
+        int n = step + 1;
+        switch (n) {
+            case 1 -> ticker.stepOnce(Duration.ofMinutes(5)); // 17:55 → 18:00: saat tetikleyicisi
+            case 3 -> ticker.setSensorValue(sensorId("Koridor Hareket"), 1);
+            case 4 -> {
+                ticker.setSensorValue(sensorId("Koridor Hareket"), 0);
+                ticker.setSensorValue(sensorId("Salon Sıcaklığı"), 18.6);
+                startHeating();
+            }
+            default -> {} // 2, 5, 6, 7: sunan yapar, panel ipucu verir
+        }
+        settle();
+        step = n;
+        return publish();
     }
 
+    /** Sunumu bitirir: rastgelelik döner, simülasyon hız 1'de sürer; veri olduğu gibi kalır. */
     public synchronized DemoState stop() throws Exception {
+        stopHeating();
+        ticker.setScripted(false);
+        ticker.setRng(Rng.system());
+        ticker.updateSettings(new SimulationSettings(1, false, ticker.status().outdoorProfile()));
         active = false;
         return publish();
+    }
+
+    @PreDestroy
+    void shutdown() {
+        stopHeating();
+    }
+
+    /** 4. adım: ısınma, ekranda izlenebilsin diye simüle dakika dakika, gerçek zamanda aralıklı. */
+    private void startHeating() {
+        running = true;
+        heating =
+                Thread.ofVirtual()
+                        .name("demo-heating")
+                        .start(() -> {
+                            try {
+                                for (int i = 0; i < HEATING_MINUTES; i++) {
+                                    if (!props.stepInterval().isZero()) {
+                                        Thread.sleep(props.stepInterval());
+                                    }
+                                    ticker.stepOnce(Duration.ofMinutes(1));
+                                }
+                                settle();
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            } catch (Exception e) {
+                                log.warn("Sunumun ısınma adımı yarıda kaldı: {}", e.toString());
+                            } finally {
+                                running = false;
+                                publish();
+                            }
+                        });
+    }
+
+    private void stopHeating() {
+        Thread t = heating;
+        if (t != null && t.isAlive()) {
+            t.interrupt();
+            try {
+                t.join(Duration.ofSeconds(5));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        heating = null;
+        running = false;
+    }
+
+    /**
+     * Adımın yayınladığı olaylar motor kuyruğunda işlensin (kural tetiklenmesi, onun cihaz
+     * komutları); yanıt ekran güncellendikten sonra dönsün.
+     */
+    private void settle() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            ticker.runOnEngine(() -> null);
+        }
     }
 
     /** Yalnızca motor iş parçacığında. */
