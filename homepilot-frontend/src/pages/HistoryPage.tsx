@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Header } from '../components/Header'
 import { EnergyChart } from '../features/history/EnergyChart'
+import { formatKwh } from '../features/history/format'
 import { SensorChart } from '../features/history/SensorChart'
 import { useEnergySummary, type EnergyPeriod } from '../features/history/useEnergySummary'
 import { useReadings, type ReadingRange } from '../features/history/useReadings'
-import { formatNumber, useSensors } from '../features/sensors/useSensors'
+import { useSensors } from '../features/sensors/useSensors'
 
 function Segmented<T extends string>({
   label,
@@ -114,7 +115,7 @@ export default function HistoryPage() {
             <>
               {energy.data && (
                 <span className="text-lg font-semibold tabular-nums text-slate-900">
-                  {formatNumber(energy.data.totalKwh, 2)} kWh
+                  {formatKwh(energy.data.totalKwh)} kWh
                 </span>
               )}
               <Segmented

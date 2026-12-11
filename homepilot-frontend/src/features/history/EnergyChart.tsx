@@ -1,6 +1,5 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatNumber } from '../sensors/useSensors'
-import { formatDay, formatDayTime, formatTime } from './format'
+import { formatDay, formatDayTime, formatKwh, formatTime } from './format'
 import type { EnergySummary } from './useEnergySummary'
 
 export function EnergyChart({ summary }: { summary: EnergySummary }) {
@@ -16,16 +15,12 @@ export function EnergyChart({ summary }: { summary: EnergySummary }) {
             minTickGap={24}
             tick={{ fontSize: 12, fill: '#64748b' }}
           />
-          <YAxis
-            width={48}
-            tickFormatter={(v: number) => formatNumber(v, 1)}
-            tick={{ fontSize: 12, fill: '#64748b' }}
-          />
+          <YAxis width={48} tickFormatter={formatKwh} tick={{ fontSize: 12, fill: '#64748b' }} />
           <Tooltip
             labelFormatter={(l) =>
               summary.period === 'day' ? formatDayTime(String(l)) : formatDay(String(l))
             }
-            formatter={(v) => [`${formatNumber(Number(v), 2)} kWh`, 'Tüketim']}
+            formatter={(v) => [`${formatKwh(Number(v))} kWh`, 'Tüketim']}
           />
           <Bar dataKey="kwh" fill="#0f766e" radius={[4, 4, 0, 0]} isAnimationActive={false} />
         </BarChart>
