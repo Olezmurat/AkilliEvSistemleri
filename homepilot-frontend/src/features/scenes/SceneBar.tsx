@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react'
+import { quietButton } from '../devices/controls/shared'
 import { useToast } from '../../components/toast'
 import { useRunScene, useScenes } from './useScenes'
 
@@ -11,9 +11,7 @@ export function SceneBar() {
   if (!scenes?.length) return null
   return (
     <section aria-label="Sahneler" className="flex flex-wrap items-center gap-2">
-      <span className="mr-1 flex items-center gap-1 text-sm font-medium text-slate-600">
-        <Sparkles size={16} aria-hidden /> Sahneler
-      </span>
+      <span className="mr-2 text-sm text-neutral-500">Sahneler</span>
       {scenes.map((scene) => {
         const running = run.isPending && run.variables?.id === scene.id
         return (
@@ -30,7 +28,7 @@ export function SceneBar() {
                 onError: (e) => toast({ message: e.message, level: 'WARNING' }),
               })
             }
-            className="rounded-full border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-slate-800 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            className={quietButton}
           >
             {scene.name}
           </button>

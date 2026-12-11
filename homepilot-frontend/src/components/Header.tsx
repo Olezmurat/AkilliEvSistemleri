@@ -16,14 +16,14 @@ export function Header() {
   })
 
   return (
-    <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
+    <header className="sticky top-0 z-10 border-b border-neutral-900/8 bg-neutral-50/90 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-8">
         <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-[#10243b] p-1.5 text-white">
-            <House size={18} aria-hidden />
+          <span className="text-neutral-900">
+            <House size={18} strokeWidth={1.5} aria-hidden />
           </span>
-          <span className="font-semibold text-slate-900">HomePilot</span>
-          <nav aria-label="Ana gezinme" className="ml-4 flex gap-1 text-sm">
+          <span className="text-base font-medium text-neutral-900">HomePilot</span>
+          <nav aria-label="Ana gezinme" className="ml-6 flex gap-1 text-sm">
             {[
               { to: '/', label: 'Pano' },
               { to: '/grafikler', label: 'Grafikler' },
@@ -34,8 +34,10 @@ export function Header() {
                 to={l.to}
                 end
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 font-medium ${
-                    isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                  `rounded-lg px-3 py-1.5 transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-neutral-900 ${
+                    isActive
+                      ? 'bg-neutral-900/6 font-medium text-neutral-900'
+                      : 'text-neutral-500 hover:text-neutral-900'
                   }`
                 }
               >
@@ -45,13 +47,13 @@ export function Header() {
           </nav>
         </div>
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-slate-600">{me?.displayName}</span>
+          <span className="hidden text-neutral-500 sm:inline">{me?.displayName}</span>
           <button
             type="button"
             onClick={() => logout.mutate()}
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+            className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-neutral-500 transition-colors duration-150 ease-out hover:bg-neutral-900/6 hover:text-neutral-900"
           >
-            <LogOut size={16} aria-hidden /> Çıkış
+            <LogOut size={16} strokeWidth={1.5} aria-hidden /> Çıkış
           </button>
         </div>
       </div>

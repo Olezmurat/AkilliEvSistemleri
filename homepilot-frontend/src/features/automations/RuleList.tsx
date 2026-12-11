@@ -23,22 +23,22 @@ export function RuleList({
   const fail = (e: Error) => toast({ message: e.message, level: 'WARNING' })
 
   if (rules.length === 0) {
-    return <p className="text-sm text-slate-500">Henüz otomasyon yok.</p>
+    return <p className="text-sm text-neutral-500">Henüz otomasyon yok</p>
   }
   return (
-    <ul className="space-y-3">
+    <ul className="divide-y divide-neutral-900/8 rounded-xl border border-neutral-900/8 bg-white">
       {rules.map((rule) => (
         <li key={rule.id}>
-          <article className="flex flex-wrap items-start gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <article className="flex flex-wrap items-center gap-4 px-5 py-4">
             <div className="min-w-0 flex-1 space-y-1">
-              <h3 className="font-medium text-slate-900">{rule.name}</h3>
-              <p className="text-sm text-slate-600">{describeRule(rule, ctx)}</p>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-medium text-neutral-900">{rule.name}</h3>
+              <p className="text-sm text-neutral-600">{describeRule(rule, ctx)}</p>
+              <p className="text-xs text-neutral-500 tabular-nums">
                 {rule.lastFiredAt ? `Son çalışma: ${formatDayTime(rule.lastFiredAt)}` : 'Henüz çalışmadı'}
                 {rule.cooldownSeconds > 0 && ` · Bekleme ${Math.round(rule.cooldownSeconds / 60)} dk`}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1">
               {canEdit ? (
                 <>
                   <Switch
@@ -49,9 +49,9 @@ export function RuleList({
                   <button
                     type="button"
                     onClick={() => onEdit(rule)}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-slate-700 hover:bg-slate-100"
+                    className="ml-3 flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-600 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-neutral-900"
                   >
-                    <Pencil size={14} aria-hidden /> Düzenle
+                    <Pencil size={14} strokeWidth={1.5} aria-hidden /> Düzenle
                   </button>
                   <button
                     type="button"
@@ -60,17 +60,16 @@ export function RuleList({
                         remove.mutate(rule.id, { onError: fail })
                       }
                     }}
-                    className="flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-red-700 hover:bg-red-50"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-neutral-500 transition-colors duration-150 ease-out hover:bg-red-50 hover:text-red-700"
                   >
-                    <Trash2 size={14} aria-hidden /> Sil
+                    <Trash2 size={14} strokeWidth={1.5} aria-hidden /> Sil
                   </button>
                 </>
               ) : (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                    rule.enabled ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-600'
-                  }`}
+                  className={`flex items-center gap-2 text-sm ${rule.enabled ? 'text-neutral-900' : 'text-neutral-500'}`}
                 >
+                  {rule.enabled && <span className="lamp-dot" aria-hidden />}
                   {rule.enabled ? 'Açık' : 'Kapalı'}
                 </span>
               )}

@@ -19,15 +19,17 @@ function Segmented<T extends string>({
   onChange: (v: T) => void
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-slate-100 p-1 text-sm">
+    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={`rounded-md px-3 py-1 font-medium ${
-            value === o.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+          className={`rounded-md px-3 py-1 transition-colors duration-150 ease-out ${
+            value === o.value
+              ? 'bg-white font-medium text-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+              : 'text-neutral-500 hover:text-neutral-900'
           }`}
         >
           {o.label}
@@ -39,9 +41,9 @@ function Segmented<T extends string>({
 
 function Card({ title, actions, children }: { title: string; actions: ReactNode; children: ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <section className="space-y-6 rounded-xl border border-neutral-900/8 bg-white p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+        <h2 className="text-base font-medium text-neutral-900">{title}</h2>
         <div className="flex flex-wrap items-center gap-3">{actions}</div>
       </div>
       {children}
@@ -50,7 +52,7 @@ function Card({ title, actions, children }: { title: string; actions: ReactNode;
 }
 
 const Muted = ({ children }: { children: ReactNode }) => (
-  <p className="py-12 text-center text-sm text-slate-500">{children}</p>
+  <p className="py-12 text-center text-sm text-neutral-500">{children}</p>
 )
 
 export default function HistoryPage() {
@@ -65,19 +67,19 @@ export default function HistoryPage() {
   const energy = useEnergySummary(period)
 
   return (
-    <div className="min-h-svh bg-slate-50">
+    <div className="min-h-svh bg-neutral-50">
       <Header />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
         <Card
           title="Sensör geçmişi"
           actions={
             <>
-              <label className="flex items-center gap-2 text-sm text-slate-600">
+              <label className="flex items-center gap-2 text-sm text-neutral-500">
                 Sensör
                 <select
                   value={sensor?.id ?? ''}
                   onChange={(e) => setSelectedId(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-900"
+                  className="h-9 rounded-lg border border-neutral-900/15 bg-white px-2 text-neutral-900 focus:border-neutral-500 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none"
                 >
                   {chartable.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -101,7 +103,7 @@ export default function HistoryPage() {
           {readings.isPending ? (
             <Muted>Yükleniyor…</Muted>
           ) : readings.isError ? (
-            <Muted>Ölçümler yüklenemedi.</Muted>
+            <Muted>Ölçümler yüklenemedi</Muted>
           ) : readings.data.length === 0 ? (
             <Muted>Henüz ölçüm yok</Muted>
           ) : (
@@ -114,7 +116,7 @@ export default function HistoryPage() {
           actions={
             <>
               {energy.data && (
-                <span className="text-lg font-semibold tabular-nums text-slate-900">
+                <span className="text-lg font-medium tabular-nums text-neutral-900">
                   {formatKwh(energy.data.totalKwh)} kWh
                 </span>
               )}
@@ -133,7 +135,7 @@ export default function HistoryPage() {
           {energy.isPending ? (
             <Muted>Yükleniyor…</Muted>
           ) : energy.isError ? (
-            <Muted>Enerji verisi yüklenemedi.</Muted>
+            <Muted>Enerji verisi yüklenemedi</Muted>
           ) : energy.data.buckets.length === 0 ? (
             <Muted>Henüz enerji verisi yok</Muted>
           ) : (

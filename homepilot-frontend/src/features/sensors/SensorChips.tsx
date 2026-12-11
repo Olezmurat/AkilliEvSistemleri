@@ -37,17 +37,17 @@ export function SensorChips({ sensors }: { sensors: Sensor[] }) {
   const chips = sensors.map(toChip).filter((c): c is Chip => c !== null)
   if (chips.length === 0) return null
   return (
-    <ul className="flex flex-wrap gap-2" aria-label="Sensörler">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]" aria-label="Sensörler">
       {chips.map(({ key, title, text, icon: Icon, alert }) => (
         <li
           key={key}
           title={title}
-          className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${
-            alert ? 'bg-amber-50 text-amber-800' : 'bg-white text-slate-600 ring-1 ring-slate-200'
-          }`}
+          className={`flex items-center gap-1.5 ${alert ? 'text-red-700' : 'text-neutral-500'}`}
         >
-          <Icon size={14} aria-hidden />
-          <span data-alert={alert ? 'true' : undefined}>{text}</span>
+          <Icon size={14} strokeWidth={1.5} aria-hidden />
+          <span data-alert={alert ? 'true' : undefined} className={alert ? '' : 'tabular-nums'}>
+            {text}
+          </span>
         </li>
       ))}
     </ul>

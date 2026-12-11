@@ -45,10 +45,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={t.id}
             role={t.level === 'WARNING' ? 'alert' : 'status'}
-            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg ${
+            className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.08)] ${
               t.level === 'WARNING'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-slate-200 bg-white text-slate-800'
+                ? 'border-red-200 bg-red-50 text-red-800'
+                : 'border-neutral-900/8 bg-white text-neutral-900'
             }`}
           >
             <span className="flex-1">{t.message}</span>
@@ -56,9 +56,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Bildirimi kapat"
               onClick={() => dismiss(t.id)}
-              className="rounded p-0.5 text-slate-500 hover:bg-black/5 hover:text-slate-800"
+              className="rounded p-0.5 text-neutral-500 hover:bg-black/5 hover:text-neutral-800"
             >
-              <X size={14} aria-hidden />
+              <X size={14} strokeWidth={1.5} aria-hidden />
             </button>
           </div>
         ))}

@@ -28,19 +28,19 @@ export default function AutomationsPage() {
   const ready = sensors !== undefined && rooms !== undefined && scenes !== undefined
 
   return (
-    <div className="min-h-svh bg-slate-50">
+    <div className="min-h-svh bg-neutral-50">
       <Header />
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-6">
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-slate-900">Otomasyonlar</h1>
+          <h1 className="text-2xl font-medium text-neutral-900">Otomasyonlar</h1>
           {canEdit && editing === null && (
             <button
               type="button"
               disabled={!ready}
               onClick={() => setEditing('new')}
-              className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+              className="flex h-9 items-center gap-2 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors duration-150 ease-out hover:bg-neutral-800 active:scale-[0.98] disabled:opacity-50"
             >
-              <Plus size={16} aria-hidden /> Yeni otomasyon
+              <Plus size={16} strokeWidth={1.5} aria-hidden /> Yeni otomasyon
             </button>
           )}
         </div>
@@ -52,10 +52,10 @@ export default function AutomationsPage() {
             onClose={() => setEditing(null)}
           />
         )}
-        {automations.isPending && <p className="text-slate-500">Yükleniyor…</p>}
+        {automations.isPending && <p className="text-neutral-500">Yükleniyor…</p>}
         {automations.isError && (
           <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">
-            Otomasyonlar yüklenemedi.
+            Otomasyonlar yüklenemedi
           </p>
         )}
         {automations.data && (

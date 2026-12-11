@@ -5,7 +5,7 @@ import { useMe } from './useMe'
 export function RequireAuth({ children }: { children: ReactNode }) {
   const { data: me, isPending, isError } = useMe()
   if (isPending) {
-    return <p className="p-8 text-center text-slate-500">Yükleniyor…</p>
+    return <p className="p-8 text-center text-neutral-500">Yükleniyor…</p>
   }
   if (isError) {
     return (
