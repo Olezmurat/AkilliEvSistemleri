@@ -38,3 +38,14 @@ export function niceTicks(max: number): number[] {
   }
   return ticks
 }
+
+/**
+ * Sensör grafiği ekseninin ondalık sayısı: değerler 2 birimden dar bir aralıkta kalıyorsa bir ondalık
+ * (tam sayıya yuvarlanınca aynı etiket iki kez yazılmasın, tek etiket de kalmasın), genişse tam sayı.
+ */
+export function axisDigits(points: { min: number; max: number }[]): 0 | 1 {
+  if (points.length === 0) return 0
+  const low = Math.min(...points.map((p) => p.min))
+  const high = Math.max(...points.map((p) => p.max))
+  return high - low < 2 ? 1 : 0
+}

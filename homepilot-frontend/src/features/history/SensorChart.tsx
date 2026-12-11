@@ -11,7 +11,7 @@ import {
 import { formatNumber } from '../sensors/useSensors'
 import { AXIS_TICK, CURSOR_STROKE, GRID_STROKE, LAMP, LAMP_INK, SURFACE } from './chartTheme'
 import { ChartTooltip } from './ChartTooltip'
-import { formatDayTime, formatTime } from './format'
+import { axisDigits, formatDayTime, formatTime } from './format'
 import type { ReadingPoint, ReadingRange } from './useReadings'
 
 type Row = ReadingPoint & { band: [number, number] }
@@ -28,6 +28,7 @@ export function SensorChart({
 }) {
   const data: Row[] = points.map((p) => ({ ...p, band: [p.min, p.max] }))
   const tick = range === '7d' ? formatDayTime : formatTime
+  const digits = axisDigits(points)
   const value = (v: number) => `${formatNumber(v, 1)} ${unit}`.trim()
 
   return (
@@ -52,9 +53,9 @@ export function SensorChart({
           />
           <YAxis
             domain={['auto', 'auto']}
-            allowDecimals={false}
+            allowDecimals={digits > 0}
             width={40}
-            tickFormatter={(v: number) => formatNumber(v, 0)}
+            tickFormatter={(v: number) => formatNumber(v, digits)}
             tick={AXIS_TICK}
             tickLine={false}
             axisLine={false}
