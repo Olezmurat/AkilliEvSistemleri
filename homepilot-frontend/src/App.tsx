@@ -18,7 +18,7 @@ function SignedInLayout() {
   return <Outlet />
 }
 
-const loading = <p className="p-6 text-slate-500">Yükleniyor…</p>
+const loading = <p className="p-8 text-sm text-neutral-500">Yükleniyor…</p>
 
 export function AppRoutes({ home = <DashboardPage /> }: { home?: ReactNode }) {
   return (

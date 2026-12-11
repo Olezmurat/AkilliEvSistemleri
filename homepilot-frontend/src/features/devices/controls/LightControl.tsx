@@ -5,10 +5,15 @@ export function LightControl({ name, state, send }: { name: string; state: Light
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-600">{state.on ? 'Açık' : 'Kapalı'}</span>
+        <span className="text-sm text-neutral-500">{state.on ? 'Açık' : 'Kapalı'}</span>
         <Switch checked={state.on} label={`${name} aç/kapa`} onChange={(v) => send('SET_POWER', v)} />
       </div>
-      <CommitSlider value={state.brightness} label="Parlaklık" onCommit={(v) => send('SET_BRIGHTNESS', v)} />
+      <CommitSlider
+        value={state.brightness}
+        label="Parlaklık"
+        active={state.on}
+        onCommit={(v) => send('SET_BRIGHTNESS', v)}
+      />
     </div>
   )
 }

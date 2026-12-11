@@ -18,3 +18,23 @@ export const formatDay = (iso: string) => day.format(new Date(iso))
 
 /** Enerji değerleri (eksen, ipucu, toplam) hep iki ondalıkla: düşük tüketim "0,0" görünmesin. */
 export const formatKwh = (v: number) => formatNumber(v, 2)
+
+/**
+ * Sıfırdan başlayan, eşit aralıklı eksen değerleri (1-2-5 adımları, yaklaşık dört aralık).
+ * Adım hiçbir zaman 0,01'in altına inmez: iki ondalıkla gösterilince "0,03 / 0,05" gibi düzensiz görünmesin.
+ */
+export function niceTicks(max: number): number[] {
+  const MIN_STEP = 0.01
+  if (!(max > 0)) return [0, MIN_STEP]
+  const raw = max / 4
+  const mag = 10 ** Math.floor(Math.log10(raw))
+  const step = Math.max(
+    MIN_STEP,
+    [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw)!,
+  )
+  const ticks = [0]
+  while (ticks[ticks.length - 1] < max) {
+    ticks.push(Math.round(ticks.length * step * 1e6) / 1e6)
+  }
+  return ticks
+}

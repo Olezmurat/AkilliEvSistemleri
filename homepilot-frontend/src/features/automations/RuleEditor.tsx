@@ -25,9 +25,9 @@ export interface EditorContext {
 const MAX_ITEMS = 10
 
 const input =
-  'w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 focus:border-blue-500 focus:outline-none'
+  'w-full rounded-lg border border-neutral-900/15 bg-white px-2 py-1.5 text-sm text-neutral-900 focus:border-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-900/10'
 const smallButton =
-  'flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:opacity-40'
+  'flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-neutral-700 hover:bg-neutral-100 disabled:opacity-40'
 
 // ——— varsayılanlar ———
 
@@ -96,7 +96,7 @@ function newRule(): RuleInput {
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-slate-600">
+    <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-neutral-600">
       {label}
       {children}
     </label>
@@ -236,7 +236,7 @@ function TriggerSection({
 }) {
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-2 text-sm font-semibold text-slate-900">Ne olunca?</legend>
+      <legend className="mb-2 text-sm font-medium text-neutral-900">Ne olunca?</legend>
       <Select
         label="Tetikleyici"
         value={trigger.type}
@@ -301,7 +301,7 @@ function TriggerSection({
                 </label>
               )
             })}
-            <span className="text-xs text-slate-500">(hiçbiri seçilmezse her gün)</span>
+            <span className="text-xs text-neutral-500">(hiçbiri seçilmezse her gün)</span>
           </div>
         </div>
       )}
@@ -324,7 +324,7 @@ function ConditionRow({
 }) {
   const p = `Koşul ${index + 1} `
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
+    <li className="flex flex-wrap items-center gap-2 rounded-lg bg-neutral-100/70 p-2">
       <Select
         label={`${p}türü`}
         hideLabel
@@ -343,7 +343,7 @@ function ConditionRow({
             value={condition.from}
             onChange={(from) => onChange({ ...condition, from })}
           />
-          <span className="text-slate-500">–</span>
+          <span className="text-neutral-500">–</span>
           <TimeInput
             label={`${p}bitişi`}
             value={condition.to}
@@ -388,7 +388,7 @@ function ConditionRow({
         type="button"
         aria-label={`${p}kaldır`}
         onClick={onRemove}
-        className="rounded p-1 text-slate-500 hover:bg-slate-200"
+        className="rounded-md p-1 text-neutral-500 hover:bg-neutral-200"
       >
         <X size={16} aria-hidden />
       </button>
@@ -420,7 +420,7 @@ function ActionRow({
       ? options.find((o) => o.key === commandKey(action.action, action.value))
       : undefined
   return (
-    <li className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-2">
+    <li className="flex flex-wrap items-center gap-2 rounded-lg bg-neutral-100/70 p-2">
       <Select
         label={`${p}türü`}
         hideLabel
@@ -495,7 +495,7 @@ function ActionRow({
         aria-label={`${p}kaldır`}
         disabled={!canRemove}
         onClick={onRemove}
-        className="rounded p-1 text-slate-500 hover:bg-slate-200 disabled:opacity-30"
+        className="rounded-md p-1 text-neutral-500 hover:bg-neutral-200 disabled:opacity-30"
       >
         <X size={16} aria-hidden />
       </button>
@@ -542,9 +542,9 @@ export function RuleEditor({
           },
         )
       }}
-      className="space-y-5 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm"
+      className="space-y-6 rounded-xl border border-neutral-900/8 bg-white p-6"
     >
-      <h2 className="text-lg font-semibold text-slate-900">
+      <h2 className="text-lg font-medium text-neutral-900">
         {rule ? 'Otomasyonu düzenle' : 'Yeni otomasyon'}
       </h2>
       <Field label="Ad">
@@ -559,7 +559,7 @@ export function RuleEditor({
       <TriggerSection trigger={draft.trigger} ctx={ctx} onChange={(trigger) => set({ trigger })} />
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-900">
+        <legend className="mb-2 text-sm font-medium text-neutral-900">
           Hangi koşullarda? (isteğe bağlı)
         </legend>
         <ul className="space-y-2">
@@ -585,7 +585,7 @@ export function RuleEditor({
       </fieldset>
 
       <fieldset className="space-y-2">
-        <legend className="mb-2 text-sm font-semibold text-slate-900">Ne yapılsın?</legend>
+        <legend className="mb-2 text-sm font-medium text-neutral-900">Ne yapılsın?</legend>
         <ul className="space-y-2">
           {draft.actions.map((a, i) => (
             <ActionRow
@@ -627,14 +627,14 @@ export function RuleEditor({
         <button
           type="submit"
           disabled={save.isPending}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
+          className="h-9 rounded-lg bg-neutral-900 px-4 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-colors duration-150 ease-out hover:bg-neutral-800 active:scale-[0.98] disabled:opacity-50"
         >
           Kaydet
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          className="h-9 rounded-lg px-4 text-sm font-medium text-neutral-600 transition-colors duration-150 ease-out hover:bg-neutral-100 hover:text-neutral-900"
         >
           Vazgeç
         </button>

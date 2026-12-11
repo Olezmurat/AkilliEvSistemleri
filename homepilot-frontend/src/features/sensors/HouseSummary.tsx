@@ -1,4 +1,3 @@
-import { Clock, Thermometer, Zap } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatNumber, useSensors } from './useSensors'
 import { useSimulation } from './useSimulation'
@@ -9,15 +8,13 @@ const timeFormat = new Intl.DateTimeFormat('tr-TR', {
   timeZone: 'Europe/Istanbul',
 })
 
-function Stat({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+function Stat({ label, meta, children }: { label: string; meta?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <span className="rounded-xl bg-slate-100 p-2 text-slate-600">{icon}</span>
-      <div>
-        <p className="text-xs text-slate-500">{label}</p>
-        <div className="flex items-center gap-2 text-lg font-semibold tabular-nums text-slate-900">
-          {children}
-        </div>
+    <div className="space-y-2 px-5 py-4 sm:px-6">
+      <p className="text-[13px] text-neutral-500">{label}</p>
+      <div className="flex items-baseline gap-3">
+        <span className="text-[28px] leading-none font-medium tabular-nums text-neutral-900">{children}</span>
+        {meta}
       </div>
     </div>
   )
@@ -29,27 +26,26 @@ export function HouseSummary() {
   const { data: sim } = useSimulation()
   const outdoor = sensors?.find((s) => s.roomId === null && s.type === 'TEMPERATURE')
   const power = sensors?.find((s) => s.type === 'ENERGY')
+  const live = sim !== undefined && !sim.paused
 
   return (
-    <section aria-label="Ev özeti" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <Stat icon={<Thermometer size={20} aria-hidden />} label="Dış sıcaklık">
-        {outdoor ? `${formatNumber(outdoor.value, 1)} °C` : '—'}
-      </Stat>
-      <Stat icon={<Zap size={20} aria-hidden />} label="Toplam güç">
-        {power ? `${formatNumber(power.value, 0)} W` : '—'}
-      </Stat>
-      <Stat icon={<Clock size={20} aria-hidden />} label="Simülasyon saati">
-        {sim ? <span>{timeFormat.format(new Date(sim.simTime))}</span> : '—'}
-        {sim && sim.speed !== 1 && (
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700">
-            {sim.speed}×
+    <section
+      aria-label="Ev özeti"
+      className="grid grid-cols-1 divide-y divide-neutral-900/8 rounded-xl border border-neutral-900/8 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+    >
+      <Stat label="Dış sıcaklık">{outdoor ? `${formatNumber(outdoor.value, 1)} °C` : '—'}</Stat>
+      <Stat label="Toplam güç">{power ? `${formatNumber(power.value, 0)} W` : '—'}</Stat>
+      <Stat
+        label="Simülasyon saati"
+        meta={
+          <span className="flex items-center gap-2 font-mono text-xs text-neutral-500">
+            {sim && sim.speed !== 1 && <span>{sim.speed}×</span>}
+            {sim?.paused && <span className="font-sans text-[13px]">Duraklatıldı</span>}
+            {live && <span className="lamp-dot" aria-hidden />}
           </span>
-        )}
-        {sim?.paused && (
-          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
-            Duraklatıldı
-          </span>
-        )}
+        }
+      >
+        {sim ? timeFormat.format(new Date(sim.simTime)) : '—'}
       </Stat>
     </section>
   )

@@ -1,6 +1,6 @@
 import { Minus, Plus } from 'lucide-react'
 import type { ThermostatMode, ThermostatState } from '../../../api/types'
-import type { Send } from './shared'
+import { quietButton, type Send } from './shared'
 import { hvacStatus } from '../hvac'
 
 const MIN = 16
@@ -27,32 +27,19 @@ export function ThermostatControl({
   send: Send
 }) {
   const status = roomTemp === undefined ? null : hvacStatus(roomTemp, state.mode, state.targetTemp)
-  const button =
-    'rounded-full border border-slate-300 p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent'
+  const button = `${quietButton} p-2!`
   return (
     <div className="space-y-3">
       {roomTemp !== undefined && (
-        <div className="flex items-center justify-between text-sm">
-          <span className="text-slate-600">Oda {formatTemp(roomTemp)} °C</span>
-          {status && (
-            <span
-              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                status === 'Isıtıyor'
-                  ? 'bg-orange-50 text-orange-700'
-                  : status === 'Soğutuyor'
-                    ? 'bg-sky-50 text-sky-700'
-                    : 'bg-slate-100 text-slate-600'
-              }`}
-            >
-              {status}
-            </span>
-          )}
+        <div className="flex items-center justify-between text-sm text-neutral-500">
+          <span>Oda {formatTemp(roomTemp)} °C</span>
+          {status && <span className={status === 'Beklemede' ? '' : 'text-neutral-900'}>{status}</span>}
         </div>
       )}
       <div
         role="group"
         aria-label="Mod"
-        className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-1 text-xs"
+        className="grid grid-cols-4 gap-1 rounded-lg bg-neutral-100 p-1 text-xs"
       >
         {MODES.map((m) => (
           <button
@@ -60,10 +47,10 @@ export function ThermostatControl({
             type="button"
             aria-pressed={state.mode === m.value}
             onClick={() => state.mode !== m.value && send('SET_MODE', m.value)}
-            className={`rounded-md px-1 py-1.5 font-medium ${
+            className={`rounded-md px-1 py-1.5 font-medium transition-colors duration-150 ease-out ${
               state.mode === m.value
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white text-neutral-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                : 'text-neutral-600 hover:text-neutral-900'
             }`}
           >
             {m.label}
@@ -78,9 +65,9 @@ export function ThermostatControl({
           onClick={() => send('SET_TARGET_TEMP', state.targetTemp - STEP)}
           className={button}
         >
-          <Minus size={16} aria-hidden />
+          <Minus size={16} strokeWidth={1.5} aria-hidden />
         </button>
-        <span className="text-2xl font-semibold tabular-nums text-slate-900" aria-live="polite">
+        <span className="text-2xl font-medium tabular-nums text-neutral-900" aria-live="polite">
           {formatTemp(state.targetTemp)} °C
         </span>
         <button
@@ -90,7 +77,7 @@ export function ThermostatControl({
           onClick={() => send('SET_TARGET_TEMP', state.targetTemp + STEP)}
           className={button}
         >
-          <Plus size={16} aria-hidden />
+          <Plus size={16} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
     </div>

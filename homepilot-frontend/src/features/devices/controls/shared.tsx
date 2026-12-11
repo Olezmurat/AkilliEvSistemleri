@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { CommandAction } from '../../../api/types'
 
 export type Send = (action: CommandAction, value?: boolean | number | string) => void
@@ -19,13 +19,13 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
-        checked ? 'bg-blue-600' : 'bg-slate-300'
+      className={`relative h-6 w-10 shrink-0 rounded-full transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 ${
+        checked ? 'bg-lamp' : 'bg-neutral-200'
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform ${
-          checked ? 'translate-x-5' : ''
+        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-transform duration-150 ease-out ${
+          checked ? 'translate-x-4' : ''
         }`}
       />
     </button>
@@ -42,14 +42,15 @@ export function CommitSlider({
   onCommit,
   min = 0,
   max = 100,
-  suffix = '%',
+  active = true,
 }: {
   value: number
   label: string
   onCommit: (v: number) => void
   min?: number
   max?: number
-  suffix?: string
+  /** Cihaz açıkken sürgü lamba rengini alır; kapalıyken sessiz gri kalır. */
+  active?: boolean
 }) {
   const [local, setLocal] = useState(value)
   const [synced, setSynced] = useState(value)
@@ -62,7 +63,7 @@ export function CommitSlider({
     if (local !== value) onCommit(local)
   }
   return (
-    <label className="flex items-center gap-3 text-sm text-slate-600">
+    <label className="flex items-center gap-3 text-neutral-500">
       <span className="sr-only">{label}</span>
       <input
         type="range"
@@ -74,12 +75,19 @@ export function CommitSlider({
         onPointerUp={commit}
         onKeyUp={commit}
         onBlur={commit}
-        className="w-full accent-blue-600"
+        className="range w-full"
+        style={
+          {
+            '--pct': `${((local - min) / (max - min)) * 100}%`,
+            '--fill': active ? 'var(--color-lamp)' : 'var(--color-neutral-400)',
+          } as CSSProperties
+        }
       />
-      <span className="w-12 text-right tabular-nums">
-        {local}
-        {suffix}
-      </span>
+      <span className="w-10 text-right font-mono text-xs tabular-nums">%{local}</span>
     </label>
   )
 }
+
+/** Küçük ikincil düğme: kartların içindeki hızlı işlemler. */
+export const quietButton =
+  'rounded-lg border border-neutral-900/10 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors duration-150 ease-out hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-neutral-900 disabled:opacity-40 disabled:hover:bg-white'
