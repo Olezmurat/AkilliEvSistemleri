@@ -6,6 +6,7 @@ import { useLiveStream } from './useLiveStream'
 import { ROOMS_KEY } from '../devices/useRooms'
 import { SENSORS_KEY } from '../sensors/useSensors'
 import { SIMULATION_KEY } from '../sensors/useSimulation'
+import { AUTOMATIONS_KEY } from '../automations/useAutomations'
 import { createQueryClient } from '../../queryClient'
 import { ToastProvider } from '../../components/Toaster'
 import { light, rooms, salonTemp } from '../../test/fixtures'
@@ -153,6 +154,22 @@ describe('useLiveStream', () => {
       }),
     )
     expect(screen.getByRole('status')).toHaveTextContent('‘Koridor’ otomasyonu çalıştı')
+  })
+
+  it('firedRuleRefreshesAutomations', () => {
+    const { es, client } = setup()
+    act(() => es.open())
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    act(() =>
+      es.emit('automation.fired', {
+        ruleId: 1,
+        ruleName: 'x',
+        firedAt: '2026-12-11T10:00:00Z',
+        message: null,
+        level: null,
+      }),
+    )
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: AUTOMATIONS_KEY })
   })
 
   it('reconnectsAndChecksSessionWhenStreamIsClosed', () => {

@@ -1,13 +1,11 @@
 import { Header } from '../components/Header'
 import { DeviceCard } from '../features/devices/DeviceCard'
 import { useRooms } from '../features/devices/useRooms'
-import { useLiveStream } from '../features/live/useLiveStream'
 import { SceneBar } from '../features/scenes/SceneBar'
 import { HouseSummary } from '../features/sensors/HouseSummary'
 import { SensorChips } from '../features/sensors/SensorChips'
 
 export function DashboardPage() {
-  useLiveStream()
   const { data: rooms, isPending, isError, refetch } = useRooms()
 
   return (
