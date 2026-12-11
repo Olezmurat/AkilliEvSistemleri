@@ -4,6 +4,7 @@ import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { ME_KEY, useMe } from '../features/auth/useMe'
 import { NotificationMenu } from '../features/push/NotificationMenu'
+import { ThemeMenu } from '../features/theme/ThemeMenu'
 import { unsubscribeThisDevice } from '../features/push/usePush'
 
 export function Header() {
@@ -54,6 +55,7 @@ export function Header() {
         </div>
         <div className="flex items-center gap-3 text-sm">
           <span className="hidden text-neutral-500 sm:inline">{me?.displayName}</span>
+          <ThemeMenu />
           <NotificationMenu />
           <button
             type="button"

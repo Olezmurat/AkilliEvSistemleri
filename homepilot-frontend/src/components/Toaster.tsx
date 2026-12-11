@@ -56,7 +56,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Bildirimi kapat"
               onClick={() => dismiss(t.id)}
-              className="rounded p-0.5 text-neutral-500 hover:bg-black/5 hover:text-neutral-800"
+              className="rounded p-0.5 text-neutral-500 hover:bg-neutral-900/6 hover:text-neutral-800"
             >
               <X size={14} strokeWidth={1.5} aria-hidden />
             </button>

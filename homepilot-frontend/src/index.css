@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Karanlık tema <html class="dark"> ile açılır (public/theme-init.js ve useTheme) */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
@@ -19,6 +22,33 @@
 
 body {
   margin: 0;
+}
+
+/*
+ * Karanlık tema: aynı grafit yön, ters çevrilmiş. Arayüz Tailwind renk değişkenlerini kullandığı
+ * için gri ölçek, beyaz yüzey ve uyarı kırmızısı burada tek yerden yeniden tanımlanır; açık temanın
+ * değerlerine dokunulmaz. Amber lamba iki temada aynıdır; yazı olarak kullanılan lamp-ink koyu
+ * yüzeyde okunsun diye açılır.
+ */
+.dark {
+  color-scheme: dark;
+  --color-white: #18181a;
+  --color-neutral-50: #0f0f10;
+  --color-neutral-100: #232326;
+  --color-neutral-200: #2e2e32;
+  --color-neutral-300: #424247;
+  --color-neutral-400: #6e6e74;
+  --color-neutral-500: #a1a1a7;
+  --color-neutral-600: #b6b6bb;
+  --color-neutral-700: #cdcdd1;
+  --color-neutral-800: #dfdfe2;
+  --color-neutral-900: #ededef;
+  --color-neutral-950: #f7f7f8;
+  --color-red-50: #2a1414;
+  --color-red-200: #5f2424;
+  --color-red-700: #f39b9b;
+  --color-red-800: #f8b8b8;
+  --color-lamp-ink: #fbbf24;
 }
 
 /* İmza: "ışık yanıyor" noktası. Yalnızca çalışan cihazlarda ve canlı simülasyon saatinde. */
@@ -59,16 +89,16 @@ svg.lucide {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #fff;
-  border: 1px solid rgba(23, 23, 23, 0.15);
+  background: var(--color-white);
+  border: 1px solid color-mix(in oklab, var(--color-neutral-900) 15%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 .range::-moz-range-thumb {
   width: 16px;
   height: 16px;
   border-radius: 9999px;
-  background: #fff;
-  border: 1px solid rgba(23, 23, 23, 0.15);
+  background: var(--color-white);
+  border: 1px solid color-mix(in oklab, var(--color-neutral-900) 15%, transparent);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
 }
 .range:focus-visible {
