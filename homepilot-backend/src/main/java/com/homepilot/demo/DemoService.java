@@ -33,7 +33,9 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.event.EventListener;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -122,9 +124,14 @@ public class DemoService {
         stopHeating();
         // 1) Rastgelelik ve simülasyon
         ticker.setScripted(true);
-        Random random = new Random(SEED);
-        ticker.setRng(random::nextDouble);
         ticker.updateSettings(new SimulationSettings(1, true, OutdoorProfile.KIS));
+        // Tohumlu rastgelelik duraklatmadan sonra ve motor kuyruğunda kurulur: kuyrukta bekleyen
+        // bir adım (ör. kesilen ısınmanın adımı) tohumlu diziden sayı tüketmesin.
+        Random random = new Random(SEED);
+        ticker.runOnEngine(() -> {
+            ticker.setRng(random::nextDouble);
+            return null;
+        });
 
         // 2) Kurallar: önceki sunum kuralları silinir, diğerleri kapatılır
         for (Rule rule : rules.findAll()) {
@@ -153,9 +160,16 @@ public class DemoService {
         automation.reload();
 
         // 6) Telefon penceresinin üye hesabı
-        if (users.findByUsername(MEMBER_USERNAME).isEmpty() && !props.memberPassword().isBlank()) {
-            users.insert(
-                    MEMBER_USERNAME, encoder.encode(props.memberPassword()), "Üye", Role.MEMBER);
+        // Rehberdeki şifre her zaman çalışsın: hesap varsa şifresi ve rolü sıfırlanır.
+        if (!props.memberPassword().isBlank()) {
+            String hash = encoder.encode(props.memberPassword());
+            var existing = users.findByUsername(MEMBER_USERNAME);
+            if (existing.isEmpty()) {
+                users.insert(MEMBER_USERNAME, hash, "Üye", Role.MEMBER);
+            } else {
+                var u = existing.get();
+                users.update(u.id(), u.displayName(), Role.MEMBER, true, hash);
+            }
         }
 
         active = true;
@@ -212,6 +226,30 @@ public class DemoService {
         ticker.updateSettings(new SimulationSettings(1, false, ticker.status().outdoorProfile()));
         active = false;
         return publish();
+    }
+
+    /**
+     * Sunum sürerken sunucu kapandıysa açılışta toparlar: açık kalan sunum kuralları kapatılır,
+     * simülasyon hız 1'de sürer. Sunum izi yoksa hiçbir şeye dokunmaz.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public synchronized void recoverAfterRestart() throws Exception {
+        if (active) {
+            return;
+        }
+        boolean leftover = false;
+        for (Rule rule : rules.findAll()) {
+            if (rule.name().startsWith(PREFIX) && rule.enabled()) {
+                rules.setEnabled(rule.id(), false);
+                leftover = true;
+            }
+        }
+        if (!leftover) {
+            return;
+        }
+        automation.reload();
+        ticker.updateSettings(new SimulationSettings(1, false, ticker.status().outdoorProfile()));
+        log.info("Yarım kalan sunum toparlandı: sunum kuralları kapatıldı, simülasyon sürüyor");
     }
 
     @PreDestroy

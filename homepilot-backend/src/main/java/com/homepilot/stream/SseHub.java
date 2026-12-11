@@ -1,6 +1,7 @@
 package com.homepilot.stream;
 
 import com.homepilot.event.AutomationFiredEvent;
+import com.homepilot.event.DemoUpdatedEvent;
 import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
@@ -51,7 +52,7 @@ public class SseHub {
                 case SensorUpdatedEvent e -> broadcast("sensor.updated", e.sensor());
                 case SimulationUpdatedEvent e -> broadcast("simulation.updated", e.status());
                 case AutomationFiredEvent e -> broadcast("automation.fired", e);
-                case com.homepilot.event.DemoUpdatedEvent e -> broadcast("demo.updated", e.state());
+                case DemoUpdatedEvent e -> broadcast("demo.updated", e.state());
                 default -> {}
             }
         });
