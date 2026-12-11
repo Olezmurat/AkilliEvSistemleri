@@ -3,12 +3,17 @@ import { House, LogOut } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { ME_KEY, useMe } from '../features/auth/useMe'
+import { NotificationMenu } from '../features/push/NotificationMenu'
+import { unsubscribeThisDevice } from '../features/push/usePush'
 
 export function Header() {
   const { data: me } = useMe()
   const queryClient = useQueryClient()
   const logout = useMutation({
-    mutationFn: () => api<void>('/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      await unsubscribeThisDevice()
+      await api<void>('/auth/logout', { method: 'POST' })
+    },
     onSettled: () => {
       queryClient.clear()
       queryClient.setQueryData(ME_KEY, null)
@@ -49,6 +54,7 @@ export function Header() {
         </div>
         <div className="flex items-center gap-3 text-sm">
           <span className="hidden text-neutral-500 sm:inline">{me?.displayName}</span>
+          <NotificationMenu />
           <button
             type="button"
             onClick={() => logout.mutate()}
