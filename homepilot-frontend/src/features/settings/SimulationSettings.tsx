@@ -61,6 +61,7 @@ export function SimulationSettings() {
       <Row label="Mevsim" hint="Dış sıcaklığın gece ve gündüz aralığı">
         <Segmented
           label="Mevsim"
+          layout="grid grid-cols-2 sm:flex"
           value={sim.outdoorProfile}
           onChange={(outdoorProfile) => save({ outdoorProfile })}
           options={SEASONS.map((s) => ({
