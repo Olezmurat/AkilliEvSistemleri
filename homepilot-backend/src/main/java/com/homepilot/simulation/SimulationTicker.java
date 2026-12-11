@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -230,7 +231,7 @@ public class SimulationTicker {
     }
 
     /** Bir işi motor iş parçacığında çalıştırır ve sonucunu bekler (sunum modu). */
-    public <T> T runOnEngine(java.util.concurrent.Callable<T> task) throws Exception {
+    public <T> T runOnEngine(Callable<T> task) throws Exception {
         return onEngine(task);
     }
 
@@ -410,7 +411,7 @@ public class SimulationTicker {
         };
     }
 
-    private <T> T onEngine(java.util.concurrent.Callable<T> task) throws Exception {
+    private <T> T onEngine(Callable<T> task) throws Exception {
         try {
             return engine.submit(task).get(10, TimeUnit.SECONDS);
         } catch (ExecutionException e) {

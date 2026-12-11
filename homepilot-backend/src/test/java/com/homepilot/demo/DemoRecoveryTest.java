@@ -7,9 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.homepilot.ApiTest;
+import com.homepilot.automation.RuleRepository;
+import com.homepilot.automation.RuleRequest;
+import com.homepilot.automation.model.Action;
+import com.homepilot.automation.model.Trigger;
 import com.homepilot.simulation.HomeState;
+import com.homepilot.simulation.SimulationSettings;
 import com.homepilot.simulation.SimulationTicker;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +41,7 @@ class DemoRecoveryTest extends ApiTest {
     @Autowired SimulationTicker ticker;
     @Autowired HomeState home;
     @Autowired DemoService demo;
+    @Autowired RuleRepository rules;
 
     MockHttpSession owner;
 
@@ -81,6 +88,43 @@ class DemoRecoveryTest extends ApiTest {
         assertThat(ticker.status().paused()).isFalse();
         assertThat(DemoTestSupport.enabledRules(jdbc)).isEqualTo(rulesBefore);
         assertThat(demo.state().active()).isFalse();
+    }
+
+    /**
+     * Sunum sürerken sunucu kapandıysa geride kalan kalıcı iz: açık sunum kuralı, duraklatılmış
+     * simülasyon.
+     */
+    void leaveInterruptedDemoBehind() throws Exception {
+        rules.insert(
+                new RuleRequest(
+                        DemoService.PREFIX + "Yarım kalan",
+                        true,
+                        new Trigger.Time("18:00", Set.of()),
+                        List.of(),
+                        List.of(new Action.Notify("Yarım kalan", Action.Level.INFO)),
+                        60));
+        ticker.updateSettings(new SimulationSettings(1, true, ticker.status().outdoorProfile()));
+    }
+
+    @Test
+    void restartMidDemoResumesSimulation() throws Exception {
+        leaveInterruptedDemoBehind();
+
+        demo.recoverAfterRestart();
+
+        assertThat(ticker.status().paused()).isFalse();
+        assertThat(DemoTestSupport.enabledRules(jdbc))
+                .noneMatch(name -> name.startsWith(DemoService.PREFIX));
+    }
+
+    @Test
+    void cleanStartupLeavesSimulationAlone() throws Exception {
+        ticker.updateSettings(new SimulationSettings(3, true, ticker.status().outdoorProfile()));
+
+        demo.recoverAfterRestart();
+
+        assertThat(ticker.status().paused()).isTrue();
+        assertThat(ticker.status().speed()).isEqualTo(3);
     }
 
     @Test
