@@ -7,6 +7,10 @@ import { ROOMS_KEY } from '../devices/useRooms'
 import { SENSORS_KEY } from '../sensors/useSensors'
 import { SIMULATION_KEY } from '../sensors/useSimulation'
 import { AUTOMATIONS_KEY } from '../automations/useAutomations'
+import { EVENTS_KEY } from '../events/useEvents'
+import { jsonResponse } from '../../test/render'
+import type { InfiniteData } from '@tanstack/react-query'
+import type { EventDto, EventPage } from '../../api/types'
 import { createQueryClient } from '../../queryClient'
 import { ToastProvider } from '../../components/Toaster'
 import { light, rooms, salonTemp } from '../../test/fixtures'
@@ -190,5 +194,46 @@ describe('useLiveStream', () => {
 
     act(() => vi.advanceTimersByTime(5000))
     expect(FakeEventSource.instances).toHaveLength(2)
+  })
+
+  it('refreshesOnlyNewestEventPageOnDeviceUpdate', async () => {
+    const ev = (id: number): EventDto => ({
+      id,
+      deviceId: light.id,
+      deviceName: light.name,
+      roomName: 'Salon',
+      actorType: 'USER',
+      actorId: 1,
+      actorName: 'Ev Sahibi',
+      action: 'SET_POWER',
+      payload: true,
+      createdAt: '2026-12-11T10:00:00Z',
+    })
+    const { es, client } = setup()
+    const key = [...EVENTS_KEY, 'all']
+    client.setQueryData<InfiniteData<EventPage, number | undefined>>(key, {
+      pages: [
+        { items: [ev(20), ev(19)], nextBefore: 19 },
+        { items: [ev(18), ev(17)], nextBefore: null },
+      ],
+      pageParams: [undefined, 19],
+    })
+    const requested: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      requested.push(String(input))
+      return jsonResponse(200, { items: [ev(21), ev(20)], nextBefore: 20 })
+    })
+    act(() => es.open())
+    act(() => es.emit('device.updated', { ...light, version: 9 }))
+
+    await vi.waitFor(() =>
+      expect(client.getQueryData<InfiniteData<EventPage>>(key)!.pages[0].items.map((e) => e.id)).toEqual([
+        21, 20, 19,
+      ]),
+    )
+    expect(requested).toEqual(['/api/v1/events?limit=50'])
+    const data = client.getQueryData<InfiniteData<EventPage>>(key)!
+    expect(data.pages[1].items.map((e) => e.id)).toEqual([18, 17])
+    expect(data.pages[0].nextBefore).toBe(19)
   })
 })

@@ -5,7 +5,7 @@ import { useToast } from '../../components/toast'
 import { AUTOMATIONS_KEY } from '../automations/useAutomations'
 import { ME_KEY } from '../auth/useMe'
 import { replaceDevice, ROOMS_KEY } from '../devices/useRooms'
-import { EVENTS_KEY } from '../events/useEvents'
+import { refreshEvents } from '../events/useEvents'
 import { replaceSensor, replaceSensorInRooms, SENSORS_KEY } from '../sensors/useSensors'
 import { SIMULATION_KEY } from '../sensors/useSimulation'
 
@@ -39,7 +39,7 @@ export function useLiveStream() {
       source.addEventListener('device.updated', (e) => {
         const device = JSON.parse((e as MessageEvent<string>).data) as Device
         queryClient.setQueryData<Room[]>(ROOMS_KEY, (rooms) => replaceDevice(rooms, device, 1))
-        void queryClient.invalidateQueries({ queryKey: EVENTS_KEY })
+        void refreshEvents(queryClient).catch(() => {})
       })
       source.addEventListener('sensor.updated', (e) => {
         const sensor = JSON.parse((e as MessageEvent<string>).data) as Sensor
