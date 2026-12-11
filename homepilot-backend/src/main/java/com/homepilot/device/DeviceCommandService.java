@@ -40,7 +40,7 @@ public class DeviceCommandService {
 
     public DeviceDto execute(long deviceId, CommandRequest cmd, long userId) {
         try {
-            return engine.submit(() -> apply(deviceId, cmd, userId)).get();
+            return engine.submit(() -> applyOnEngine(deviceId, cmd, ActorType.USER, userId)).get();
         } catch (ExecutionException e) {
             if (e.getCause() instanceof RuntimeException re) {
                 throw re;
@@ -52,8 +52,11 @@ public class DeviceCommandService {
         }
     }
 
-    /** Yalnızca motor iş parçacığında çalışır. */
-    private DeviceDto apply(long deviceId, CommandRequest cmd, long userId) {
+    /**
+     * Komutu uygular, olay kaydını aktörüyle yazar ve {@code DeviceUpdatedEvent} yayınlar.
+     * Yalnızca motor iş parçacığında çağrılmalıdır (sahneler ve otomasyonlar buradan çağırır).
+     */
+    public DeviceDto applyOnEngine(long deviceId, CommandRequest cmd, ActorType actorType, Long actorId) {
         Device current = home.get(deviceId).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
         JsonNode next = validator.apply(current.type(), current.state(), cmd);
         Instant now = Instant.now();
@@ -62,7 +65,7 @@ public class DeviceCommandService {
             if (devices.updateState(deviceId, next, current.version(), now) == 0) {
                 return false;
             }
-            events.insert(deviceId, ActorType.USER, userId, cmd.action(), cmd.value());
+            events.insert(deviceId, actorType, actorId, cmd.action(), cmd.value());
             return true;
         });
         if (!Boolean.TRUE.equals(written)) {

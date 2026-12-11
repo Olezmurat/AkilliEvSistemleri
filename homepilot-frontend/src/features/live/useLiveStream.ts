@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Device, Room, Sensor, SimulationStatus } from '../../api/types'
+import type { AutomationFired, Device, Room, Sensor, SimulationStatus } from '../../api/types'
+import { useToast } from '../../components/toast'
+import { AUTOMATIONS_KEY } from '../automations/useAutomations'
 import { ME_KEY } from '../auth/useMe'
 import { replaceDevice, ROOMS_KEY } from '../devices/useRooms'
 import { replaceSensor, replaceSensorInRooms, SENSORS_KEY } from '../sensors/useSensors'
@@ -15,6 +17,7 @@ const RECONNECT_MS = 5000
  */
 export function useLiveStream() {
   const queryClient = useQueryClient()
+  const toast = useToast()
 
   useEffect(() => {
     let source: EventSource | null = null
@@ -41,6 +44,14 @@ export function useLiveStream() {
         queryClient.setQueryData<Sensor[]>(SENSORS_KEY, (sensors) => replaceSensor(sensors, sensor))
         queryClient.setQueryData<Room[]>(ROOMS_KEY, (rooms) => replaceSensorInRooms(rooms, sensor))
       })
+      source.addEventListener('automation.fired', (e) => {
+        const fired = JSON.parse((e as MessageEvent<string>).data) as AutomationFired
+        void queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY })
+        toast({
+          message: fired.message ?? `‘${fired.ruleName}’ otomasyonu çalıştı`,
+          level: fired.level ?? 'INFO',
+        })
+      })
       source.addEventListener('simulation.updated', (e) => {
         const status = JSON.parse((e as MessageEvent<string>).data) as SimulationStatus
         queryClient.setQueryData(SIMULATION_KEY, status)
@@ -63,5 +74,5 @@ export function useLiveStream() {
       clearTimeout(retryTimer)
       source?.close()
     }
-  }, [queryClient])
+  }, [queryClient, toast])
 }

@@ -27,6 +27,7 @@ export function Header() {
             {[
               { to: '/', label: 'Pano' },
               { to: '/grafikler', label: 'Grafikler' },
+              { to: '/otomasyonlar', label: 'Otomasyonlar' },
             ].map((l) => (
               <NavLink
                 key={l.to}

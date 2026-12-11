@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { createQueryClient } from '../queryClient'
+import { ToastProvider } from '../components/Toaster'
 
 export function renderWithProviders(ui: ReactNode, { route = '/' } = {}) {
   const client = createQueryClient()
@@ -12,7 +13,9 @@ export function renderWithProviders(ui: ReactNode, { route = '/' } = {}) {
     client,
     ...render(
       <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        </ToastProvider>
       </QueryClientProvider>,
     ),
   }
