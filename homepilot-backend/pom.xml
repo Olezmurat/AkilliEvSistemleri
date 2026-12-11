@@ -56,6 +56,38 @@
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
     </dependency>
+    <!-- Web Push (VAPID + RFC 8291). Yalnızca Apache HTTP istemcili PushService kullanılır;
+         async-http-client (Netty) ve jcommander (komut satırı aracı) gereksiz. jose4j, bilinen
+         açıkları olan 0.7.9 yerine güncel sürüme sabitlenir. -->
+    <dependency>
+      <groupId>nl.martijndwars</groupId>
+      <artifactId>web-push</artifactId>
+      <version>5.1.2</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.asynchttpclient</groupId>
+          <artifactId>async-http-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.beust</groupId>
+          <artifactId>jcommander</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.bitbucket.b_c</groupId>
+          <artifactId>jose4j</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.bitbucket.b_c</groupId>
+      <artifactId>jose4j</artifactId>
+      <version>0.9.6</version>
+    </dependency>
+    <dependency>
+      <groupId>org.bouncycastle</groupId>
+      <artifactId>bcprov-jdk18on</artifactId>
+      <version>1.80</version>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -131,6 +163,7 @@
                     <include>com.homepilot.automation*</include>
                     <include>com.homepilot.auth</include>
                     <include>com.homepilot.user</include>
+                    <include>com.homepilot.push</include>
                   </includes>
                   <limits>
                     <limit>

@@ -44,3 +44,9 @@ homepilot:
 
   simulation:
     tick-ms: 5000
+
+  # Web Push (VAPID). Üçünden biri boşsa bildirim gönderimi kapalıdır.
+  push:
+    public-key: ${HOMEPILOT_VAPID_PUBLIC_KEY:}
+    private-key: ${HOMEPILOT_VAPID_PRIVATE_KEY:}
+    subject: ${HOMEPILOT_VAPID_SUBJECT:}
