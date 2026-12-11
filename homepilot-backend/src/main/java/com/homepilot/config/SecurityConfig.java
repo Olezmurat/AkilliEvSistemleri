@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -34,7 +35,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository contextRepository,
-            CsrfTokenRepository csrfRepository)
+            CsrfTokenRepository csrfRepository,
+            UserRepository users)
             throws Exception {
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null); // token her istekte yüklensin (SPA çerezi)
@@ -54,6 +56,9 @@ public class SecurityConfig {
                         csrf.csrfTokenRepository(csrfRepository)
                                 .csrfTokenRequestHandler(csrfHandler))
                 .securityContext(ctx -> ctx.securityContextRepository(contextRepository))
+                .addFilterAfter(
+                        new SessionUserRefreshFilter(users, contextRepository),
+                        SecurityContextHolderFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())

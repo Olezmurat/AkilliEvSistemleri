@@ -1,0 +1,295 @@
+package com.homepilot.user;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.homepilot.ApiTest;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+class UserApiTest extends ApiTest {
+
+    @Autowired JdbcClient jdbc;
+    @Autowired UserRepository userRepo;
+    @Autowired org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    ResultActions send(MockHttpServletRequestBuilder req, MockHttpSession s, String body)
+            throws Exception {
+        return mvc.perform(
+                req.session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    long createUser(MockHttpSession owner, String username, String role) throws Exception {
+        String body =
+                """
+                {"username":"%s","displayName":"%s Kişi","password":"sifre-12345","role":"%s"}\
+                """
+                        .formatted(username, username, role);
+        var res = send(post("/api/v1/users"), owner, body).andExpect(status().isCreated());
+        return Long.parseLong(
+                res.andReturn()
+                        .getResponse()
+                        .getContentAsString()
+                        .replaceAll(".*\"id\":(\\d+).*", "$1"));
+    }
+
+    long adminId() {
+        return userRepo.findByUsername(ADMIN).orElseThrow().id();
+    }
+
+    String update(String displayName, String role, boolean enabled, String password) {
+        return """
+        {"displayName":"%s","role":"%s","enabled":%s,"password":%s}\
+        """
+                .formatted(
+                        displayName,
+                        role,
+                        enabled,
+                        password == null ? "null" : "\"" + password + "\"");
+    }
+
+    /**
+     * Admin dışındaki kullanıcıları siler ve admin'i etkin OWNER yapar: testler birbirinden
+     * bağımsız kalsın.
+     */
+    void resetUsers() {
+        jdbc.sql("delete from users where lower(username) <> 'admin'").update();
+        jdbc.sql("update users set role = 'OWNER', enabled = true where username = 'admin'")
+                .update();
+    }
+
+    @Test
+    void ownerListsCreatesUpdatesAndDeletes() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        mvc.perform(get("/api/v1/users").session(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username").value(ADMIN))
+                .andExpect(jsonPath("$[0].passwordHash").doesNotExist())
+                .andExpect(jsonPath("$[0].password").doesNotExist());
+
+        long id = createUser(owner, "ayse", "MEMBER");
+        send(put("/api/v1/users/" + id), owner, update("Ayşe Yılmaz", "MEMBER", true, null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.displayName").value("Ayşe Yılmaz"))
+                .andExpect(jsonPath("$.role").value("MEMBER"))
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+        // şifre değişmediği için eski şifreyle giriş hâlâ çalışır
+        login("ayse", "sifre-12345");
+
+        mvc.perform(delete("/api/v1/users/" + id).session(owner).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/users").session(owner))
+                .andExpect(jsonPath("$[*].username", not(hasItem("ayse"))));
+        mvc.perform(delete("/api/v1/users/" + id).session(owner).with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Kullanıcı bulunamadı"));
+    }
+
+    @Test
+    void memberCannotManageUsers() throws Exception {
+        resetUsers();
+        MockHttpSession member = loginAsMember();
+        mvc.perform(get("/api/v1/users").session(member)).andExpect(status().isForbidden());
+        send(
+                        post("/api/v1/users"),
+                        member,
+                        """
+                        {"username":"x1x","displayName":"X","password":"sifre-12345","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isForbidden());
+        send(put("/api/v1/users/" + adminId()), member, update("X", "MEMBER", true, null))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/users/" + adminId()).session(member).with(csrf()))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void validatesUsernamePasswordAndDisplayName() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        String usernameMsg =
+                "Kullanıcı adı 3–50 karakter olmalı; yalnızca harf, rakam, nokta, tire ve alt çizgi";
+        for (String bad : List.of("ab", "a b")) {
+            send(
+                            post("/api/v1/users"),
+                            owner,
+                            """
+                            {"username":"%s","displayName":"X","password":"sifre-12345","role":"MEMBER"}\
+                            """
+                                    .formatted(bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(usernameMsg));
+        }
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"kisa","displayName":"X","password":"123456789","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Şifre en az 10 karakter olmalı"));
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"bosad","displayName":"  ","password":"sifre-12345","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isBadRequest())
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("Görünen ad 1 ile 100 karakter arasında olmalı"));
+        send(put("/api/v1/users/" + adminId()), owner, update("Ev Sahibi", "OWNER", true, "kisa"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Şifre en az 10 karakter olmalı"));
+    }
+
+    @Test
+    void duplicateUsernameIgnoringCaseIs409() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"ADMIN","displayName":"X","password":"sifre-12345","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Bu kullanıcı adı zaten kullanılıyor"));
+    }
+
+    @Test
+    void lastOwnerCannotBeDemotedDisabledOrDeleted() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        String msg = "Son ev sahibi silinemez, kapatılamaz veya yetkisi düşürülemez";
+        send(put("/api/v1/users/" + adminId()), owner, update("Ev Sahibi", "MEMBER", true, null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(msg));
+        send(put("/api/v1/users/" + adminId()), owner, update("Ev Sahibi", "OWNER", false, null))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(msg));
+        mvc.perform(delete("/api/v1/users/" + adminId()).session(owner).with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(msg));
+
+        createUser(owner, "ikinci", "OWNER");
+        send(put("/api/v1/users/" + adminId()), owner, update("Ev Sahibi", "MEMBER", true, null))
+                .andExpect(status().isOk());
+        resetUsers();
+    }
+
+    @Test
+    void concurrentDemotionsKeepOneOwner() throws Exception {
+        resetUsers();
+        MockHttpSession admin = loginAsOwner();
+        long second = createUser(admin, "esahip", "OWNER");
+        MockHttpSession secondSession = login("esahip", "sifre-12345");
+
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Integer>> results = new ArrayList<>();
+            results.add(
+                    pool.submit(() -> {
+                        start.await();
+                        return send(
+                                        put("/api/v1/users/" + second),
+                                        admin,
+                                        update("E", "MEMBER", true, null))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
+            results.add(
+                    pool.submit(() -> {
+                        start.await();
+                        return send(
+                                        put("/api/v1/users/" + adminId()),
+                                        secondSession,
+                                        update("Ev Sahibi", "MEMBER", true, null))
+                                .andReturn()
+                                .getResponse()
+                                .getStatus();
+                    }));
+            start.countDown();
+            List<Integer> statuses = new ArrayList<>();
+            for (var f : results) statuses.add(f.get());
+            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+        }
+        long owners =
+                jdbc.sql("select count(*) from users where role = 'OWNER' and enabled")
+                        .query(Long.class)
+                        .single();
+        assertThat(owners).isEqualTo(1);
+        resetUsers();
+    }
+
+    @Test
+    void disabledOrDeletedUserSessionEnds() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        long id = createUser(owner, "kapanan", "MEMBER");
+        MockHttpSession victim = login("kapanan", "sifre-12345");
+        mvc.perform(get("/api/v1/auth/me").session(victim)).andExpect(status().isOk());
+
+        send(put("/api/v1/users/" + id), owner, update("K", "MEMBER", false, null))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").session(victim)).andExpect(status().isUnauthorized());
+
+        long id2 = createUser(owner, "silinen", "MEMBER");
+        MockHttpSession victim2 = login("silinen", "sifre-12345");
+        mvc.perform(delete("/api/v1/users/" + id2).session(owner).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/auth/me").session(victim2)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void roleChangeAppliesOnNextRequest() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        long id = createUser(owner, "terfi", "MEMBER");
+        MockHttpSession member = login("terfi", "sifre-12345");
+        mvc.perform(get("/api/v1/users").session(member)).andExpect(status().isForbidden());
+
+        send(put("/api/v1/users/" + id), owner, update("Terfi", "OWNER", true, null))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/users").session(member)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/auth/me").session(member))
+                .andExpect(jsonPath("$.role").value("OWNER"))
+                .andExpect(jsonPath("$.displayName").value("Terfi"));
+        resetUsers();
+    }
+
+    @Test
+    void newUserCanLogInAndPasswordChangeApplies() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        long id = createUser(owner, "yeni.kisi", "MEMBER");
+        login("Yeni.Kisi", "sifre-12345");
+        send(put("/api/v1/users/" + id), owner, update("Y", "MEMBER", true, "yeni-sifre-123"))
+                .andExpect(status().isOk());
+        login("yeni.kisi", "yeni-sifre-123");
+        assertThat(
+                        passwordEncoder.matches(
+                                "sifre-12345", userRepo.findById(id).orElseThrow().passwordHash()))
+                .isFalse();
+    }
+}

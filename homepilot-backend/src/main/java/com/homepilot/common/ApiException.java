@@ -34,6 +34,12 @@ public class ApiException extends RuntimeException {
         }
     }
 
+    public static class ConflictException extends ApiException {
+        public ConflictException(String message) {
+            super(HttpStatus.CONFLICT, message);
+        }
+    }
+
     public static class TooManyRequestsException extends ApiException {
         public TooManyRequestsException(String message) {
             super(HttpStatus.TOO_MANY_REQUESTS, message);
