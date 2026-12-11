@@ -140,7 +140,7 @@ public class SimulationTicker {
 
     public SimulationStatus status() {
         SimulationSettings s = settings;
-        return new SimulationStatus(clock.now(), s.speed(), s.paused());
+        return new SimulationStatus(clock.now(), s.speed(), s.paused(), s.outdoorProfile());
     }
 
     public SimulationStatus updateSettings(SimulationSettings newSettings) throws Exception {
@@ -186,7 +186,7 @@ public class SimulationTicker {
         List<Sensor> all = home.sensors();
         Map<Long, Double> next = new HashMap<>();
 
-        double outdoor = OutdoorModel.temperature(local);
+        double outdoor = OutdoorModel.temperature(local, settings.outdoorProfile());
         Map<Long, Boolean> windowOpenByRoom = new HashMap<>();
 
         // 1) Kapı ve pencereler (sıcaklık modeli pencere durumuna bağlı olduğu için önce)

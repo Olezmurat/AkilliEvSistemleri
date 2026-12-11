@@ -26,12 +26,37 @@ class ModelsTest {
     }
 
     @Test
-    void outdoorPeaksAt15AndBottomsAt3() {
-        assertThat(OutdoorModel.temperature(ZonedDateTime.of(2026, 12, 11, 15, 0, 0, 0, IST)))
+    void profilesHitTheirMinAndMax() {
+        ZonedDateTime cold = ZonedDateTime.of(2026, 12, 11, 3, 0, 0, 0, IST);
+        ZonedDateTime warm = ZonedDateTime.of(2026, 12, 11, 15, 0, 0, 0, IST);
+        double[][] expected = {{-2, 6}, {6, 18}, {20, 34}, {8, 16}};
+        OutdoorProfile[] profiles = {
+            OutdoorProfile.KIS, OutdoorProfile.BAHAR, OutdoorProfile.YAZ, OutdoorProfile.SONBAHAR
+        };
+        for (int i = 0; i < profiles.length; i++) {
+            assertThat(OutdoorModel.temperature(cold, profiles[i]))
+                    .isCloseTo(expected[i][0], within(0.01));
+            assertThat(OutdoorModel.temperature(warm, profiles[i]))
+                    .isCloseTo(expected[i][1], within(0.01));
+        }
+    }
+
+    @Test
+    void baharMatchesPreviousCurve() {
+        assertThat(
+                        OutdoorModel.temperature(
+                                ZonedDateTime.of(2026, 12, 11, 15, 0, 0, 0, IST),
+                                OutdoorProfile.BAHAR))
                 .isCloseTo(18.0, within(0.01));
-        assertThat(OutdoorModel.temperature(ZonedDateTime.of(2026, 12, 11, 3, 0, 0, 0, IST)))
+        assertThat(
+                        OutdoorModel.temperature(
+                                ZonedDateTime.of(2026, 12, 11, 3, 0, 0, 0, IST),
+                                OutdoorProfile.BAHAR))
                 .isCloseTo(6.0, within(0.01));
-        assertThat(OutdoorModel.temperature(ZonedDateTime.of(2026, 12, 11, 9, 0, 0, 0, IST)))
+        assertThat(
+                        OutdoorModel.temperature(
+                                ZonedDateTime.of(2026, 12, 11, 9, 0, 0, 0, IST),
+                                OutdoorProfile.BAHAR))
                 .isCloseTo(12.0, within(0.01));
     }
 
