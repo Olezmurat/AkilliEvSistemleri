@@ -7,6 +7,7 @@ import com.homepilot.device.CommandRequest;
 import com.homepilot.device.DeviceCommandService;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
+import com.homepilot.event.SimulationUpdatedEvent;
 import com.homepilot.sensor.SensorReadingRepository;
 import com.homepilot.simulation.ReadingAggregator.Reading;
 import java.time.Duration;
@@ -34,6 +35,7 @@ class SimulationTickerTest extends IntegrationTest {
     @Autowired HomeState home;
 
     final List<SensorUpdatedEvent> published = new CopyOnWriteArrayList<>();
+    final List<SimulationUpdatedEvent> clockEvents = new CopyOnWriteArrayList<>();
     Runnable unsubscribe;
 
     @BeforeEach
@@ -44,6 +46,7 @@ class SimulationTickerTest extends IntegrationTest {
         ticker.updateSettings(new SimulationSettings(1, false));
         unsubscribe = bus.subscribe(e -> {
             if (e instanceof SensorUpdatedEvent s) published.add(s);
+            if (e instanceof SimulationUpdatedEvent s) clockEvents.add(s);
         });
     }
 
@@ -76,6 +79,14 @@ class SimulationTickerTest extends IntegrationTest {
         ticker.runTick();
         assertThat(clock.now()).isEqualTo(NOON.plus(Duration.ofSeconds(50)));
         assertThat(ticker.status().speed()).isEqualTo(10);
+    }
+
+    @Test
+    void tickPublishesSimulatedTime() throws Exception {
+        clockEvents.clear();
+        ticker.runTick();
+        assertThat(clockEvents).singleElement()
+                .extracting(e -> e.status().simTime()).isEqualTo(NOON.plus(Duration.ofSeconds(5)));
     }
 
     @Test

@@ -212,6 +212,8 @@ public class SimulationTicker {
             home.putSensor(sensor);
             bus.publish(new SensorUpdatedEvent(SensorDto.from(sensor)));
         }
+        // İstemcilerdeki simüle saat her adımda ilerlesin.
+        bus.publish(new SimulationUpdatedEvent(status()));
     }
 
     @PreDestroy
