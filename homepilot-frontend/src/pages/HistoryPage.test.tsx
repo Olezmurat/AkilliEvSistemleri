@@ -79,6 +79,6 @@ describe('HistoryPage', () => {
       totalKwh: 1.0,
       buckets: [{ start: '2026-12-11T09:00:00Z', kwh: 1.0 }],
     })
-    expect(await screen.findByText('1,0 kWh')).toBeInTheDocument()
+    expect(await screen.findByText('1,00 kWh')).toBeInTheDocument()
   })
 })

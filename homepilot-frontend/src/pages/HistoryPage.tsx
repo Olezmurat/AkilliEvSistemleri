@@ -114,7 +114,7 @@ export default function HistoryPage() {
             <>
               {energy.data && (
                 <span className="text-lg font-semibold tabular-nums text-slate-900">
-                  {formatNumber(energy.data.totalKwh, 1)} kWh
+                  {formatNumber(energy.data.totalKwh, 2)} kWh
                 </span>
               )}
               <Segmented
