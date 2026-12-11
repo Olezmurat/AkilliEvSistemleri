@@ -16,10 +16,13 @@ public class DeviceEventRepository {
         this.mapper = mapper;
     }
 
-    public void insert(long deviceId, ActorType actorType, Long actorId, String action, JsonNode payload) {
-        jdbc.sql("""
+    public void insert(
+            long deviceId, ActorType actorType, Long actorId, String action, JsonNode payload) {
+        jdbc.sql(
+                        """
                         insert into device_events (device_id, actor_type, actor_id, action, payload)
-                        values (:deviceId, :actorType, :actorId, :action, cast(:payload as jsonb))""")
+                        values (:deviceId, :actorType, :actorId, :action, cast(:payload as jsonb))\
+                        """)
                 .param("deviceId", deviceId)
                 .param("actorType", actorType.name())
                 .param("actorId", actorId)

@@ -8,7 +8,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
-/** Kullanıcı adı başına 15 dakikada 5 hatalı giriş denemesine izin verir (bellek içi; tek sunucu için yeterli). */
+/**
+ * Kullanıcı adı başına 15 dakikada 5 hatalı giriş denemesine izin verir (bellek içi; tek sunucu
+ * için yeterli).
+ */
 @Component
 public class LoginAttemptLimiter {
 
@@ -34,8 +37,12 @@ public class LoginAttemptLimiter {
     }
 
     public void recordFailure(String username) {
-        failures.compute(key(username), (k, w) ->
-                w == null || expired(w) ? new Window(clock.instant(), 1) : new Window(w.start(), w.failures() + 1));
+        failures.compute(
+                key(username),
+                (k, w) ->
+                        w == null || expired(w)
+                                ? new Window(clock.instant(), 1)
+                                : new Window(w.start(), w.failures() + 1));
     }
 
     public void reset(String username) {

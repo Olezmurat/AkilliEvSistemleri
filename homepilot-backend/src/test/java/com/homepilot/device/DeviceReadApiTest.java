@@ -35,8 +35,7 @@ class DeviceReadApiTest extends ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[*].roomId", everyItem(is((int) mutfakId))));
-        mvc.perform(get("/api/v1/devices").session(s))
-                .andExpect(jsonPath("$", hasSize(12)));
+        mvc.perform(get("/api/v1/devices").session(s)).andExpect(jsonPath("$", hasSize(12)));
     }
 
     @Test
@@ -53,7 +52,12 @@ class DeviceReadApiTest extends ApiTest {
     }
 
     private long roomId(MockHttpSession s, int index) throws Exception {
-        String json = mvc.perform(get("/api/v1/rooms").session(s)).andReturn().getResponse().getContentAsString();
-        return ((Number) com.jayway.jsonpath.JsonPath.read(json, "$[" + index + "].id")).longValue();
+        String json =
+                mvc.perform(get("/api/v1/rooms").session(s))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(json, "$[" + index + "].id"))
+                .longValue();
     }
 }

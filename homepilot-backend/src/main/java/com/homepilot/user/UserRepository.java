@@ -15,17 +15,20 @@ public class UserRepository {
     }
 
     public Optional<User> findByUsername(String username) {
-        return jdbc.sql("""
+        return jdbc.sql(
+                        """
                         select id, username, password_hash, display_name, role, enabled
-                        from users where lower(username) = lower(:username)""")
+                        from users where lower(username) = lower(:username)\
+                        """)
                 .param("username", username)
-                .query((rs, n) -> new User(
-                        rs.getLong("id"),
-                        rs.getString("username"),
-                        rs.getString("password_hash"),
-                        rs.getString("display_name"),
-                        Role.valueOf(rs.getString("role")),
-                        rs.getBoolean("enabled")))
+                .query((rs, n) ->
+                        new User(
+                                rs.getLong("id"),
+                                rs.getString("username"),
+                                rs.getString("password_hash"),
+                                rs.getString("display_name"),
+                                Role.valueOf(rs.getString("role")),
+                                rs.getBoolean("enabled")))
                 .optional();
     }
 
@@ -35,9 +38,11 @@ public class UserRepository {
 
     public long insert(String username, String passwordHash, String displayName, Role role) {
         var keys = new GeneratedKeyHolder();
-        jdbc.sql("""
+        jdbc.sql(
+                        """
                         insert into users (username, password_hash, display_name, role)
-                        values (:username, :hash, :displayName, :role)""")
+                        values (:username, :hash, :displayName, :role)\
+                        """)
                 .param("username", username)
                 .param("hash", passwordHash)
                 .param("displayName", displayName)

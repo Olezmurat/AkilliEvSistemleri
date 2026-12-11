@@ -33,15 +33,23 @@ public class RuleValidator {
 
     public void validate(RuleRequest r) {
         name(r.name());
-        if (r.cooldownSeconds() == null || r.cooldownSeconds() < 0 || r.cooldownSeconds() > 86_400) {
+        if (r.cooldownSeconds() == null
+                || r.cooldownSeconds() < 0
+                || r.cooldownSeconds() > 86_400) {
             throw new BadRequestException("Bekleme süresi 0 ile 86400 saniye arasında olmalı");
         }
         if (r.trigger() == null) {
             throw new BadRequestException("Tetikleyici gerekli");
         }
         switch (r.trigger()) {
-            case Trigger.SensorThreshold t -> { sensor(t.sensorId()); required(t.op()); }
-            case Trigger.DeviceState t -> { device(t.deviceId()); field(t.field()); }
+            case Trigger.SensorThreshold t -> {
+                sensor(t.sensorId());
+                required(t.op());
+            }
+            case Trigger.DeviceState t -> {
+                device(t.deviceId());
+                field(t.field());
+            }
             case Trigger.Time t -> time(t.at());
         }
         List<Condition> conditions = r.conditionsOrEmpty();
@@ -51,9 +59,18 @@ public class RuleValidator {
         for (Condition c : conditions) {
             switch (c) {
                 case null -> throw new BadRequestException("Geçersiz koşul");
-                case Condition.TimeRange tr -> { time(tr.from()); time(tr.to()); }
-                case Condition.DeviceState d -> { device(d.deviceId()); field(d.field()); }
-                case Condition.SensorCompare s -> { sensor(s.sensorId()); required(s.op()); }
+                case Condition.TimeRange tr -> {
+                    time(tr.from());
+                    time(tr.to());
+                }
+                case Condition.DeviceState d -> {
+                    device(d.deviceId());
+                    field(d.field());
+                }
+                case Condition.SensorCompare s -> {
+                    sensor(s.sensorId());
+                    required(s.op());
+                }
             }
         }
         if (r.actions() == null || r.actions().isEmpty() || r.actions().size() > 10) {
@@ -69,8 +86,11 @@ public class RuleValidator {
                     }
                 }
                 case Action.Notify n -> {
-                    if (n.message() == null || n.message().isBlank() || n.message().length() > 200) {
-                        throw new BadRequestException("Bildirim mesajı 1 ile 200 karakter arasında olmalı");
+                    if (n.message() == null
+                            || n.message().isBlank()
+                            || n.message().length() > 200) {
+                        throw new BadRequestException(
+                                "Bildirim mesajı 1 ile 200 karakter arasında olmalı");
                     }
                     required(n.level());
                 }

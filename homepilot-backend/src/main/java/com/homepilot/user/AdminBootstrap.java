@@ -20,9 +20,11 @@ public class AdminBootstrap implements ApplicationRunner {
     private final String username;
     private final String password;
 
-    public AdminBootstrap(UserRepository users, PasswordEncoder encoder,
-                          @Value("${homepilot.admin.username:}") String username,
-                          @Value("${homepilot.admin.password:}") String password) {
+    public AdminBootstrap(
+            UserRepository users,
+            PasswordEncoder encoder,
+            @Value("${homepilot.admin.username:}") String username,
+            @Value("${homepilot.admin.password:}") String password) {
         this.users = users;
         this.encoder = encoder;
         this.username = username;
@@ -35,7 +37,8 @@ public class AdminBootstrap implements ApplicationRunner {
             return;
         }
         if (username.isBlank() || password.length() < MIN_PASSWORD_LENGTH) {
-            log.warn("Hiç kullanıcı yok. HOMEPILOT_ADMIN_USERNAME ve en az {} karakterli HOMEPILOT_ADMIN_PASSWORD tanımlayın.",
+            log.warn(
+                    "Hiç kullanıcı yok. HOMEPILOT_ADMIN_USERNAME ve en az {} karakterli HOMEPILOT_ADMIN_PASSWORD tanımlayın.",
                     MIN_PASSWORD_LENGTH);
             return;
         }

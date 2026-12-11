@@ -25,18 +25,25 @@ class EnergyApiTest extends ApiTest {
     @BeforeEach
     void seed() {
         clock.set(NOW);
-        long power = jdbc.sql("select id from sensors where type = 'ENERGY'").query(Long.class).single();
+        long power =
+                jdbc.sql("select id from sensors where type = 'ENERGY'").query(Long.class).single();
         jdbc.sql("delete from sensor_readings where sensor_id = :id").param("id", power).update();
-        // 09:00–09:59 UTC arası her dakika 1000 W → 1,0 kWh; ayrıca 8 gün önce sayılmaması gereken bir satır
-        jdbc.sql("""
-                insert into sensor_readings (sensor_id, bucket, avg, min, max)
-                select :id, g, 1000, 1000, 1000 from generate_series(:from, :to, interval '1 minute') g""")
+        // 09:00–09:59 UTC arası her dakika 1000 W → 1,0 kWh; ayrıca 8 gün önce sayılmaması gereken
+        // bir satır
+        jdbc.sql(
+                        """
+                        insert into sensor_readings (sensor_id, bucket, avg, min, max)
+                        select :id, g, 1000, 1000, 1000 from generate_series(:from, :to, interval '1 minute') g\
+                        """)
                 .param("id", power)
                 .param("from", Timestamp.from(Instant.parse("2030-03-10T09:00:00Z")))
                 .param("to", Timestamp.from(Instant.parse("2030-03-10T09:59:00Z")))
                 .update();
-        jdbc.sql("insert into sensor_readings (sensor_id, bucket, avg, min, max) values (:id, :b, 5000, 5000, 5000)")
-                .param("id", power).param("b", Timestamp.from(NOW.minus(Duration.ofDays(8)))).update();
+        jdbc.sql(
+                        "insert into sensor_readings (sensor_id, bucket, avg, min, max) values (:id, :b, 5000, 5000, 5000)")
+                .param("id", power)
+                .param("b", Timestamp.from(NOW.minus(Duration.ofDays(8))))
+                .update();
     }
 
     @Test

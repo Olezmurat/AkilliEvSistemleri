@@ -23,14 +23,20 @@ class SimulationEngineTest {
     void allTasksRunOnTheSingleEngineThread() throws Exception {
         Set<String> threads = ConcurrentHashMap.newKeySet();
         for (int i = 0; i < 50; i++) {
-            engine.submit(() -> threads.add(Thread.currentThread().getName())).get(1, TimeUnit.SECONDS);
+            engine.submit(() -> threads.add(Thread.currentThread().getName()))
+                    .get(1, TimeUnit.SECONDS);
         }
         assertThat(threads).containsExactly("sim-engine");
     }
 
     @Test
     void failuresAreReportedToCallerAndEngineKeepsRunning() throws Exception {
-        assertThatThrownBy(() -> engine.submit(() -> { throw new IllegalStateException("boom"); }).get())
+        assertThatThrownBy(() ->
+                        engine.submit(
+                                        () -> {
+                                            throw new IllegalStateException("boom");
+                                        })
+                                .get())
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(IllegalStateException.class);
         assertThat(engine.submit(() -> 42).get(1, TimeUnit.SECONDS)).isEqualTo(42);

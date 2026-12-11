@@ -26,9 +26,14 @@ public class DeviceCommandService {
     private final EventBus bus;
     private final TransactionTemplate tx;
 
-    public DeviceCommandService(SimulationEngine engine, HomeState home, CommandValidator validator,
-                                DeviceRepository devices, DeviceEventRepository events, EventBus bus,
-                                TransactionTemplate tx) {
+    public DeviceCommandService(
+            SimulationEngine engine,
+            HomeState home,
+            CommandValidator validator,
+            DeviceRepository devices,
+            DeviceEventRepository events,
+            EventBus bus,
+            TransactionTemplate tx) {
         this.engine = engine;
         this.home = home;
         this.validator = validator;
@@ -53,25 +58,29 @@ public class DeviceCommandService {
     }
 
     /**
-     * Komutu uygular, olay kaydını aktörüyle yazar ve {@code DeviceUpdatedEvent} yayınlar.
-     * Yalnızca motor iş parçacığında çağrılmalıdır (sahneler ve otomasyonlar buradan çağırır).
+     * Komutu uygular, olay kaydını aktörüyle yazar ve {@code DeviceUpdatedEvent} yayınlar. Yalnızca
+     * motor iş parçacığında çağrılmalıdır (sahneler ve otomasyonlar buradan çağırır).
      */
-    public DeviceDto applyOnEngine(long deviceId, CommandRequest cmd, ActorType actorType, Long actorId) {
-        Device current = home.get(deviceId).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
+    public DeviceDto applyOnEngine(
+            long deviceId, CommandRequest cmd, ActorType actorType, Long actorId) {
+        Device current =
+                home.get(deviceId).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
         JsonNode next = validator.apply(current.type(), current.state(), cmd);
         Instant now = Instant.now();
 
-        Boolean written = tx.execute(status -> {
-            if (devices.updateState(deviceId, next, current.version(), now) == 0) {
-                return false;
-            }
-            events.insert(deviceId, actorType, actorId, cmd.action(), cmd.value());
-            return true;
-        });
+        Boolean written =
+                tx.execute(status -> {
+                    if (devices.updateState(deviceId, next, current.version(), now) == 0) {
+                        return false;
+                    }
+                    events.insert(deviceId, actorType, actorId, cmd.action(), cmd.value());
+                    return true;
+                });
         if (!Boolean.TRUE.equals(written)) {
             // Bellek ile veritabanı ayrışmış: cihazı veritabanından tazele, istemci tekrar denesin.
             devices.findById(deviceId).ifPresent(home::put);
-            throw new ApiException(HttpStatus.CONFLICT, "Cihaz durumu değişti, lütfen tekrar deneyin");
+            throw new ApiException(
+                    HttpStatus.CONFLICT, "Cihaz durumu değişti, lütfen tekrar deneyin");
         }
 
         Device updated = current.withState(next, current.version() + 1, now);

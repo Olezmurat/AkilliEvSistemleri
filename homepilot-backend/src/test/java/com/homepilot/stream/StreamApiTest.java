@@ -27,19 +27,30 @@ class StreamApiTest extends ApiTest {
     @Test
     void commandIsPublishedToStream() throws Exception {
         MockHttpSession s = loginAsOwner();
-        MockHttpServletResponse stream = mvc.perform(get("/api/v1/stream").session(s).accept(MediaType.TEXT_EVENT_STREAM))
-                .andExpect(request().asyncStarted())
-                .andReturn().getResponse();
+        MockHttpServletResponse stream =
+                mvc.perform(get("/api/v1/stream").session(s).accept(MediaType.TEXT_EVENT_STREAM))
+                        .andExpect(request().asyncStarted())
+                        .andReturn()
+                        .getResponse();
 
-        long id = jdbc.sql("select id from devices where name = 'Koridor Lambası'").query(Long.class).single();
-        mvc.perform(post("/api/v1/devices/" + id + "/commands").session(s).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"SET_POWER\",\"value\":true}"))
+        long id =
+                jdbc.sql("select id from devices where name = 'Koridor Lambası'")
+                        .query(Long.class)
+                        .single();
+        mvc.perform(
+                        post("/api/v1/devices/" + id + "/commands")
+                                .session(s)
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"action\":\"SET_POWER\",\"value\":true}"))
                 .andExpect(status().isOk());
 
         String body = "";
         for (int i = 0; i < 50 && !body.contains("device.updated"); i++) {
             Thread.sleep(50);
-            body = stream.getContentAsString(java.nio.charset.StandardCharsets.UTF_8); // SSE her zaman UTF-8
+            body =
+                    stream.getContentAsString(
+                            java.nio.charset.StandardCharsets.UTF_8); // SSE her zaman UTF-8
         }
         assertThat(body).contains("event:device.updated").contains("\"name\":\"Koridor Lambası\"");
     }

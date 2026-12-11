@@ -27,7 +27,11 @@ public class SceneController {
     private final RuleValidator validator;
     private final RuleRepository rules;
 
-    public SceneController(SceneRepository scenes, SceneRunner runner, RuleValidator validator, RuleRepository rules) {
+    public SceneController(
+            SceneRepository scenes,
+            SceneRunner runner,
+            RuleValidator validator,
+            RuleRepository rules) {
         this.scenes = scenes;
         this.runner = runner;
         this.validator = validator;
@@ -45,7 +49,8 @@ public class SceneController {
     public SceneDto create(@RequestBody SceneRequest request) {
         validator.validateScene(request.name(), request.actions());
         long id = scenes.insert(request.name(), request.actions());
-        return SceneDto.from(scenes.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND)));
+        return SceneDto.from(
+                scenes.findById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND)));
     }
 
     @DeleteMapping("/{id}")

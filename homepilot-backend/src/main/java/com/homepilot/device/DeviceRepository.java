@@ -12,7 +12,8 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class DeviceRepository {
 
-    private static final String SELECT = "select id, room_id, name, type, state::text as state, version, updated_at from devices";
+    private static final String SELECT =
+            "select id, room_id, name, type, state::text as state, version, updated_at from devices";
 
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
@@ -30,12 +31,18 @@ public class DeviceRepository {
         return jdbc.sql(SELECT + " where id = :id").param("id", id).query(this::map).optional();
     }
 
-    /** İyimser kilitleme: yalnızca sürüm eşleşirse günceller. Etkilenen satır sayısını döner (0 = çakışma). */
-    public int updateState(long id, tools.jackson.databind.JsonNode state, int expectedVersion, Instant at) {
-        return jdbc.sql("""
+    /**
+     * İyimser kilitleme: yalnızca sürüm eşleşirse günceller. Etkilenen satır sayısını döner (0 =
+     * çakışma).
+     */
+    public int updateState(
+            long id, tools.jackson.databind.JsonNode state, int expectedVersion, Instant at) {
+        return jdbc.sql(
+                        """
                         update devices
                         set state = cast(:state as jsonb), version = version + 1, updated_at = :at
-                        where id = :id and version = :expectedVersion""")
+                        where id = :id and version = :expectedVersion\
+                        """)
                 .param("state", mapper.writeValueAsString(state))
                 .param("at", java.sql.Timestamp.from(at))
                 .param("id", id)

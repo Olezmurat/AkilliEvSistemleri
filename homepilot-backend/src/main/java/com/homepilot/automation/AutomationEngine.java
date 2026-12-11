@@ -35,8 +35,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Olay güdümlü kural motoru. Yalnızca değişen sensör/cihazla ilgili kurallar değerlendirilir.
- * Değerlendirme ve aksiyonlar motor iş parçacığında, olaydan sonra kuyruğa alınan ayrı görevlerde çalışır.
- * Bir kuralın aksiyonunun ürettiği olay bir derin seviyede değerlendirilir; 3'ten derin zincir durdurulur.
+ * Değerlendirme ve aksiyonlar motor iş parçacığında, olaydan sonra kuyruğa alınan ayrı görevlerde
+ * çalışır. Bir kuralın aksiyonunun ürettiği olay bir derin seviyede değerlendirilir; 3'ten derin
+ * zincir durdurulur.
  */
 @Component
 public class AutomationEngine {
@@ -57,11 +58,18 @@ public class AutomationEngine {
     private List<Rule> rules = List.of();
     private final Map<Long, Double> lastSensorValues = new HashMap<>();
     private final Map<Long, JsonNode> lastDeviceStates = new HashMap<>();
+
     /** Şu an aksiyonları çalışan kuralın derinliği; 0 = kural çalışmıyor. */
     private int executingDepth = 0;
 
-    public AutomationEngine(SimulationEngine engine, EventBus bus, RuleRepository repository, HomeState home,
-                            SimClock clock, DeviceCommandService commands, SceneRunner scenes) {
+    public AutomationEngine(
+            SimulationEngine engine,
+            EventBus bus,
+            RuleRepository repository,
+            HomeState home,
+            SimClock clock,
+            DeviceCommandService commands,
+            SceneRunner scenes) {
         this.engine = engine;
         this.bus = bus;
         this.repository = repository;
@@ -77,12 +85,17 @@ public class AutomationEngine {
         reload();
     }
 
-    /** Kuralları ve karşılaştırma tabanını yeniden yükler ve bitmesini bekler. Motor iş parçacığından çağrılmamalı. */
+    /**
+     * Kuralları ve karşılaştırma tabanını yeniden yükler ve bitmesini bekler. Motor iş
+     * parçacığından çağrılmamalı.
+     */
     public void reload() throws InterruptedException, ExecutionException {
-        engine.submit(() -> {
-            load();
-            return null;
-        }).get();
+        engine.submit(
+                        () -> {
+                            load();
+                            return null;
+                        })
+                .get();
     }
 
     private void load() {
@@ -105,11 +118,14 @@ public class AutomationEngine {
                 enqueue(() -> onDevice(e.device(), depth));
             }
             case SimulationTickedEvent e -> enqueue(() -> onTick(e.from(), e.to()));
-            default -> { }
+            default -> {}
         }
     }
 
-    /** Olay bir kuralın aksiyonu sırasında (motor iş parçacığında) yayınlandıysa bir derin seviyededir. */
+    /**
+     * Olay bir kuralın aksiyonu sırasında (motor iş parçacığında) yayınlandıysa bir derin
+     * seviyededir.
+     */
     private int depthOfNewEvent() {
         return engine.isEngineThread() ? executingDepth + 1 : 1;
     }
@@ -131,7 +147,9 @@ public class AutomationEngine {
             return;
         }
         for (Rule rule : rules) {
-            if (rule.enabled() && rule.trigger() instanceof Trigger.SensorThreshold t && t.sensorId() == sensor.id()
+            if (rule.enabled()
+                    && rule.trigger() instanceof Trigger.SensorThreshold t
+                    && t.sensorId() == sensor.id()
                     && TriggerMatcher.sensorCrossed(t.op(), t.value(), prev, sensor.value())) {
                 fire(rule, depth);
             }
@@ -144,7 +162,9 @@ public class AutomationEngine {
             return;
         }
         for (Rule rule : rules) {
-            if (rule.enabled() && rule.trigger() instanceof Trigger.DeviceState t && t.deviceId() == device.id()
+            if (rule.enabled()
+                    && rule.trigger() instanceof Trigger.DeviceState t
+                    && t.deviceId() == device.id()
                     && TriggerMatcher.deviceBecame(prev, device.state(), t.field(), t.value())) {
                 fire(rule, depth);
             }
@@ -154,7 +174,11 @@ public class AutomationEngine {
     private void onTick(Instant from, Instant to) {
         for (Rule rule : rules) {
             if (rule.enabled() && rule.trigger() instanceof Trigger.Time t) {
-                TriggerMatcher.matchInWindow(LocalTime.parse(t.at()), from.atZone(ZONE), to.atZone(ZONE), t.days())
+                TriggerMatcher.matchInWindow(
+                                LocalTime.parse(t.at()),
+                                from.atZone(ZONE),
+                                to.atZone(ZONE),
+                                t.days())
                         .ifPresent(at -> fire(rule, 1, at.toLocalTime()));
             }
         }
@@ -172,17 +196,23 @@ public class AutomationEngine {
         fire(rule, depth, null);
     }
 
-    /** @param conditionTime koşulların değerlendirileceği saat; null ise şimdiki simüle saat */
+    /**
+     * @param conditionTime koşulların değerlendirileceği saat; null ise şimdiki simüle saat
+     */
     private void fire(Rule rule, int depth, LocalTime conditionTime) {
         Instant now = clock.now();
         Rule current = rules.stream().filter(r -> r.id() == rule.id()).findFirst().orElse(rule);
-        if (current.lastFiredAt() != null && current.lastFiredAt().plusSeconds(current.cooldownSeconds()).isAfter(now)) {
+        if (current.lastFiredAt() != null
+                && current.lastFiredAt().plusSeconds(current.cooldownSeconds()).isAfter(now)) {
             return;
         }
-        ConditionEvaluator.Lookup lookup = new ConditionEvaluator.Lookup(
-                id -> home.get(id).map(Device::state).orElse(null),
-                id -> home.sensor(id).map(Sensor::value).orElse(null));
-        if (!ConditionEvaluator.allMatch(current.conditions(), lookup,
+        ConditionEvaluator.Lookup lookup =
+                new ConditionEvaluator.Lookup(
+                        id -> home.get(id).map(Device::state).orElse(null),
+                        id -> home.sensor(id).map(Sensor::value).orElse(null));
+        if (!ConditionEvaluator.allMatch(
+                current.conditions(),
+                lookup,
                 conditionTime != null ? conditionTime : now.atZone(ZONE).toLocalTime())) {
             return;
         }
@@ -198,13 +228,21 @@ public class AutomationEngine {
             for (Action action : current.actions()) {
                 try {
                     switch (action) {
-                        case Action.DeviceCommand dc -> commands.applyOnEngine(dc.deviceId(),
-                                new CommandRequest(dc.action(), dc.value()), ActorType.AUTOMATION, current.id());
+                        case Action.DeviceCommand dc ->
+                                commands.applyOnEngine(
+                                        dc.deviceId(),
+                                        new CommandRequest(dc.action(), dc.value()),
+                                        ActorType.AUTOMATION,
+                                        current.id());
                         case Action.RunScene rs -> scenes.runOnEngine(rs.sceneId());
                         case Action.Notify n -> notifications.add(n);
                     }
                 } catch (RuntimeException e) {
-                    log.warn("'{}' otomasyonunun aksiyonu uygulanamadı ({}): {}", current.name(), action, e.getMessage());
+                    log.warn(
+                            "'{}' otomasyonunun aksiyonu uygulanamadı ({}): {}",
+                            current.name(),
+                            action,
+                            e.getMessage());
                 }
             }
         } finally {
@@ -215,7 +253,9 @@ public class AutomationEngine {
             bus.publish(new AutomationFiredEvent(current.id(), current.name(), now, null, null));
         }
         for (Action.Notify n : notifications) {
-            bus.publish(new AutomationFiredEvent(current.id(), current.name(), now, n.message(), n.level()));
+            bus.publish(
+                    new AutomationFiredEvent(
+                            current.id(), current.name(), now, n.message(), n.level()));
         }
         log.info("Otomasyon çalıştı: '{}' (derinlik {})", current.name(), depth);
     }

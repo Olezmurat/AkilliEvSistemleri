@@ -25,7 +25,8 @@ public class SimulationController {
 
     @PutMapping
     @PreAuthorize("hasRole('OWNER')")
-    public SimulationStatus update(@Valid @RequestBody SimulationSettings settings) throws Exception {
+    public SimulationStatus update(@Valid @RequestBody SimulationSettings settings)
+            throws Exception {
         return ticker.updateSettings(settings);
     }
 }

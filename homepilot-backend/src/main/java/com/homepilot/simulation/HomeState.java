@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
-/** Evin bellekteki anlık durumu. Yalnızca SimulationEngine iş parçacığı yazar; herkes okuyabilir. */
+/**
+ * Evin bellekteki anlık durumu. Yalnızca SimulationEngine iş parçacığı yazar; herkes okuyabilir.
+ */
 @Component
 public class HomeState {
 

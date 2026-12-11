@@ -36,12 +36,16 @@ public class DeviceController {
 
     @GetMapping("/{id}")
     public DeviceDto get(@PathVariable long id) {
-        return home.get(id).map(DeviceDto::from).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
+        return home.get(id)
+                .map(DeviceDto::from)
+                .orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
     }
 
     @PostMapping("/{id}/commands")
-    public DeviceDto command(@PathVariable long id, @Valid @RequestBody CommandRequest cmd,
-                             @AuthenticationPrincipal User user) {
+    public DeviceDto command(
+            @PathVariable long id,
+            @Valid @RequestBody CommandRequest cmd,
+            @AuthenticationPrincipal User user) {
         return commands.execute(id, cmd, user.id());
     }
 }

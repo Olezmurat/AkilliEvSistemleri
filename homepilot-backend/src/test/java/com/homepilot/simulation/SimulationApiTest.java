@@ -24,8 +24,12 @@ class SimulationApiTest extends ApiTest {
     }
 
     ResultActions putSettings(MockHttpSession s, String body) throws Exception {
-        return mvc.perform(put("/api/v1/simulation").session(s).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(
+                put("/api/v1/simulation")
+                        .session(s)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body));
     }
 
     @Test
@@ -56,7 +60,9 @@ class SimulationApiTest extends ApiTest {
 
     @Test
     void rejectsSpeedOutOfRange() throws Exception {
-        putSettings(loginAsOwner(), "{\"speed\":61,\"paused\":false}").andExpect(status().isBadRequest());
-        putSettings(loginAsOwner(), "{\"speed\":0,\"paused\":false}").andExpect(status().isBadRequest());
+        putSettings(loginAsOwner(), "{\"speed\":61,\"paused\":false}")
+                .andExpect(status().isBadRequest());
+        putSettings(loginAsOwner(), "{\"speed\":0,\"paused\":false}")
+                .andExpect(status().isBadRequest());
     }
 }

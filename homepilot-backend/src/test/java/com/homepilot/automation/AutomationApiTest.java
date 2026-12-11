@@ -16,8 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -27,24 +27,33 @@ class AutomationApiTest extends ApiTest {
     final JsonMapper json = JsonMapper.builder().build();
 
     long id(String table, String name) {
-        return jdbc.sql("select id from " + table + " where name = :n").param("n", name).query(Long.class).single();
+        return jdbc.sql("select id from " + table + " where name = :n")
+                .param("n", name)
+                .query(Long.class)
+                .single();
     }
 
     String rule(String name, String trigger, String actions, int cooldown) {
         return """
-                {"name": "%s", "trigger": %s, "conditions": [], "actions": %s, "cooldownSeconds": %d}"""
+        {"name": "%s", "trigger": %s, "conditions": [], "actions": %s, "cooldownSeconds": %d}\
+        """
                 .formatted(name, trigger, actions, cooldown);
     }
 
     String validRule(String name) {
-        return rule(name,
-                "{\"type\":\"SENSOR_THRESHOLD\",\"sensorId\":%d,\"op\":\"GT\",\"value\":25}".formatted(id("sensors", "Mutfak Sıcaklığı")),
-                "[{\"type\":\"DEVICE_COMMAND\",\"deviceId\":%d,\"action\":\"SET_POWER\",\"value\":true}]".formatted(id("devices", "Mutfak Lambası")),
+        return rule(
+                name,
+                "{\"type\":\"SENSOR_THRESHOLD\",\"sensorId\":%d,\"op\":\"GT\",\"value\":25}"
+                        .formatted(id("sensors", "Mutfak Sıcaklığı")),
+                "[{\"type\":\"DEVICE_COMMAND\",\"deviceId\":%d,\"action\":\"SET_POWER\",\"value\":true}]"
+                        .formatted(id("devices", "Mutfak Lambası")),
                 120);
     }
 
-    ResultActions send(MockHttpServletRequestBuilder req, MockHttpSession s, String body) throws Exception {
-        return mvc.perform(req.session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
+    ResultActions send(MockHttpServletRequestBuilder req, MockHttpSession s, String body)
+            throws Exception {
+        return mvc.perform(
+                req.session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test
@@ -64,11 +73,14 @@ class AutomationApiTest extends ApiTest {
     @Test
     void ownerCreatesUpdatesTogglesAndDeletes() throws Exception {
         MockHttpSession s = loginAsOwner();
-        String body = send(post("/api/v1/automations"), s, validRule("Mutfak ısındı"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("Mutfak ısındı"))
-                .andExpect(jsonPath("$.enabled").value(true))
-                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String body =
+                send(post("/api/v1/automations"), s, validRule("Mutfak ısındı"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.name").value("Mutfak ısındı"))
+                        .andExpect(jsonPath("$.enabled").value(true))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         long ruleId = json.readTree(body).get("id").asLong();
 
         send(put("/api/v1/automations/" + ruleId), s, validRule("Mutfak çok ısındı"))
@@ -78,18 +90,25 @@ class AutomationApiTest extends ApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false));
 
-        JsonNode all = json.readTree(mvc.perform(get("/api/v1/automations").session(s)).andReturn()
-                .getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+        JsonNode all =
+                json.readTree(
+                        mvc.perform(get("/api/v1/automations").session(s))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
         assertThatName(all, ruleId, "Mutfak çok ısındı");
 
-        mvc.perform(delete("/api/v1/automations/" + ruleId).session(s).with(csrf())).andExpect(status().isNoContent());
-        mvc.perform(get("/api/v1/automations").session(s)).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(delete("/api/v1/automations/" + ruleId).session(s).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/automations").session(s))
+                .andExpect(jsonPath("$.length()").value(3));
     }
 
     static void assertThatName(JsonNode all, long id, String name) {
         for (JsonNode r : all) {
             if (r.get("id").asLong() == id) {
-                org.assertj.core.api.Assertions.assertThat(r.get("name").asString()).isEqualTo(name);
+                org.assertj.core.api.Assertions.assertThat(r.get("name").asString())
+                        .isEqualTo(name);
                 return;
             }
         }
@@ -103,29 +122,52 @@ class AutomationApiTest extends ApiTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("Bu işlem için yetkiniz yok"));
         long seeded = id("automation_rules", "Kapı açıldı");
-        send(patch("/api/v1/automations/" + seeded + "/enabled"), s, "{\"enabled\":true}").andExpect(status().isForbidden());
-        mvc.perform(delete("/api/v1/automations/" + seeded).session(s).with(csrf())).andExpect(status().isForbidden());
+        send(patch("/api/v1/automations/" + seeded + "/enabled"), s, "{\"enabled\":true}")
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/automations/" + seeded).session(s).with(csrf()))
+                .andExpect(status().isForbidden());
     }
 
     @Test
     void rejectsUnknownReferencesAndInvalidCommands() throws Exception {
         MockHttpSession s = loginAsOwner();
         String okAction = "[{\"type\":\"NOTIFY\",\"message\":\"m\",\"level\":\"INFO\"}]";
-        send(post("/api/v1/automations"), s,
-                rule("a", "{\"type\":\"SENSOR_THRESHOLD\",\"sensorId\":9999,\"op\":\"GT\",\"value\":1}", okAction, 0))
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule(
+                                "a",
+                                "{\"type\":\"SENSOR_THRESHOLD\",\"sensorId\":9999,\"op\":\"GT\",\"value\":1}",
+                                okAction,
+                                0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Sensör bulunamadı: 9999"));
         String trig = "{\"type\":\"TIME\",\"at\":\"07:00\"}";
-        send(post("/api/v1/automations"), s, rule("a", trig,
-                "[{\"type\":\"DEVICE_COMMAND\",\"deviceId\":%d,\"action\":\"SET_MODE\",\"value\":\"COOL\"}]"
-                        .formatted(id("devices", "Salon Lambası")), 0))
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule(
+                                "a",
+                                trig,
+                                "[{\"type\":\"DEVICE_COMMAND\",\"deviceId\":%d,\"action\":\"SET_MODE\",\"value\":\"COOL\"}]"
+                                        .formatted(id("devices", "Salon Lambası")),
+                                0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Bu cihaz tipi için geçersiz komut"));
-        send(post("/api/v1/automations"), s, rule("a", trig, "[{\"type\":\"RUN_SCENE\",\"sceneId\":9999}]", 0))
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule("a", trig, "[{\"type\":\"RUN_SCENE\",\"sceneId\":9999}]", 0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Sahne bulunamadı: 9999"));
-        send(post("/api/v1/automations"), s, rule("a",
-                "{\"type\":\"DEVICE_STATE\",\"deviceId\":9999,\"field\":\"on\",\"value\":true}", okAction, 0))
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule(
+                                "a",
+                                "{\"type\":\"DEVICE_STATE\",\"deviceId\":9999,\"field\":\"on\",\"value\":true}",
+                                okAction,
+                                0))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Cihaz bulunamadı: 9999"));
     }
@@ -139,13 +181,27 @@ class AutomationApiTest extends ApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Ad 1 ile 100 karakter arasında olmalı"));
         send(post("/api/v1/automations"), s, rule("a", trig, act, 90000))
-                .andExpect(jsonPath("$.detail").value("Bekleme süresi 0 ile 86400 saniye arasında olmalı"));
-        send(post("/api/v1/automations"), s, rule("a", "{\"type\":\"TIME\",\"at\":\"25:00\"}", act, 0))
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("Bekleme süresi 0 ile 86400 saniye arasında olmalı"));
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule("a", "{\"type\":\"TIME\",\"at\":\"25:00\"}", act, 0))
                 .andExpect(jsonPath("$.detail").value("Saat SS:dd biçiminde olmalı"));
         send(post("/api/v1/automations"), s, rule("a", trig, "[]", 0))
                 .andExpect(jsonPath("$.detail").value("En az 1, en fazla 10 aksiyon olmalı"));
-        send(post("/api/v1/automations"), s, rule("a", trig, "[{\"type\":\"NOTIFY\",\"message\":\"\",\"level\":\"INFO\"}]", 0))
-                .andExpect(jsonPath("$.detail").value("Bildirim mesajı 1 ile 200 karakter arasında olmalı"));
+        send(
+                        post("/api/v1/automations"),
+                        s,
+                        rule(
+                                "a",
+                                trig,
+                                "[{\"type\":\"NOTIFY\",\"message\":\"\",\"level\":\"INFO\"}]",
+                                0))
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value("Bildirim mesajı 1 ile 200 karakter arasında olmalı"));
     }
 
     @Test
@@ -154,6 +210,7 @@ class AutomationApiTest extends ApiTest {
         send(put("/api/v1/automations/9999"), s, validRule("x"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Otomasyon bulunamadı"));
-        mvc.perform(delete("/api/v1/automations/9999").session(s).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/automations/9999").session(s).with(csrf()))
+                .andExpect(status().isNotFound());
     }
 }

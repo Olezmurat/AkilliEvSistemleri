@@ -19,13 +19,17 @@ public class SceneRunner {
     private final DeviceCommandService commands;
     private final SimulationEngine engine;
 
-    public SceneRunner(SceneRepository scenes, DeviceCommandService commands, SimulationEngine engine) {
+    public SceneRunner(
+            SceneRepository scenes, DeviceCommandService commands, SimulationEngine engine) {
         this.scenes = scenes;
         this.commands = commands;
         this.engine = engine;
     }
 
-    /** Kullanıcı isteğiyle: motor iş parçacığında çalıştırır ve sonucu bekler. Olaylar SCENE aktörüyle yazılır. */
+    /**
+     * Kullanıcı isteğiyle: motor iş parçacığında çalıştırır ve sonucu bekler. Olaylar SCENE
+     * aktörüyle yazılır.
+     */
     public SceneRunResult run(long sceneId) {
         try {
             return engine.submit(() -> runOnEngine(sceneId)).get();
@@ -40,15 +44,24 @@ public class SceneRunner {
         }
     }
 
-    /** Sahnenin komutlarını sırayla uygular; biri başarısız olsa da diğerleri uygulanır. Yalnızca motor iş parçacığında. */
+    /**
+     * Sahnenin komutlarını sırayla uygular; biri başarısız olsa da diğerleri uygulanır. Yalnızca
+     * motor iş parçacığında.
+     */
     public SceneRunResult runOnEngine(long sceneId) {
-        Scene scene = scenes.findById(sceneId).orElseThrow(() -> new NotFoundException("Sahne bulunamadı"));
+        Scene scene =
+                scenes.findById(sceneId)
+                        .orElseThrow(() -> new NotFoundException("Sahne bulunamadı"));
         List<DeviceDto> applied = new ArrayList<>();
         List<SceneRunResult.Failure> failed = new ArrayList<>();
         for (Action.DeviceCommand dc : scene.actions()) {
             try {
-                applied.add(commands.applyOnEngine(dc.deviceId(), new CommandRequest(dc.action(), dc.value()),
-                        ActorType.SCENE, sceneId));
+                applied.add(
+                        commands.applyOnEngine(
+                                dc.deviceId(),
+                                new CommandRequest(dc.action(), dc.value()),
+                                ActorType.SCENE,
+                                sceneId));
             } catch (RuntimeException e) {
                 failed.add(new SceneRunResult.Failure(dc.deviceId(), e.getMessage()));
             }

@@ -11,7 +11,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Her gece eski verileri siler: ölçümler 30 gün (simüle zaman), cihaz olayları 90 gün (gerçek zaman). */
+/**
+ * Her gece eski verileri siler: ölçümler 30 gün (simüle zaman), cihaz olayları 90 gün (gerçek
+ * zaman).
+ */
 @Component
 public class RetentionJob {
 
@@ -32,9 +35,11 @@ public class RetentionJob {
     @Scheduled(cron = "0 30 3 * * *")
     public void run() {
         int deletedReadings = readings.deleteBefore(clock.now().minus(READINGS_TTL));
-        int deletedEvents = jdbc.sql("delete from device_events where created_at < :c")
-                .param("c", Timestamp.from(Instant.now().minus(EVENTS_TTL)))
-                .update();
-        log.info("Veri temizliği: {} ölçüm, {} cihaz olayı silindi", deletedReadings, deletedEvents);
+        int deletedEvents =
+                jdbc.sql("delete from device_events where created_at < :c")
+                        .param("c", Timestamp.from(Instant.now().minus(EVENTS_TTL)))
+                        .update();
+        log.info(
+                "Veri temizliği: {} ölçüm, {} cihaz olayı silindi", deletedReadings, deletedEvents);
     }
 }

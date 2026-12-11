@@ -16,7 +16,10 @@ class SensorApiTest extends ApiTest {
         mvc.perform(get("/api/v1/sensors").session(loginAsOwner()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(16)))
-                .andExpect(jsonPath("$[?(@.roomId == null)].name", containsInAnyOrder("Dış Sıcaklık", "Toplam Güç")))
+                .andExpect(
+                        jsonPath(
+                                "$[?(@.roomId == null)].name",
+                                containsInAnyOrder("Dış Sıcaklık", "Toplam Güç")))
                 .andExpect(jsonPath("$[?(@.name == 'Salon Sıcaklığı')].unit").value("°C"))
                 .andExpect(jsonPath("$[?(@.name == 'Salon Sıcaklığı')].value").value(21.5))
                 .andExpect(jsonPath("$[?(@.name == 'Toplam Güç')].type").value("ENERGY"));

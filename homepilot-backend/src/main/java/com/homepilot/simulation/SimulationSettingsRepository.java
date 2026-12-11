@@ -17,18 +17,22 @@ public class SimulationSettingsRepository {
 
     public SimulationSettings load() {
         return jdbc.sql("select speed, paused from simulation_settings where id = 1")
-                .query((rs, n) -> new SimulationSettings(rs.getInt("speed"), rs.getBoolean("paused")))
+                .query((rs, n) ->
+                        new SimulationSettings(rs.getInt("speed"), rs.getBoolean("paused")))
                 .single();
     }
 
     public Optional<Instant> loadSimTime() {
         return jdbc.sql("select sim_time from simulation_settings where id = 1")
-                .query((rs, n) -> Optional.ofNullable(rs.getTimestamp("sim_time")).map(Timestamp::toInstant))
+                .query((rs, n) ->
+                        Optional.ofNullable(rs.getTimestamp("sim_time")).map(Timestamp::toInstant))
                 .single();
     }
 
     public void saveSimTime(Instant t) {
-        jdbc.sql("update simulation_settings set sim_time = :t where id = 1").param("t", Timestamp.from(t)).update();
+        jdbc.sql("update simulation_settings set sim_time = :t where id = 1")
+                .param("t", Timestamp.from(t))
+                .update();
     }
 
     public void save(SimulationSettings s) {

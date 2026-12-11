@@ -27,16 +27,23 @@ class ReadingAggregatorTest {
     void sensorsAreAggregatedIndependently() {
         agg.record(1, 10, t0);
         agg.record(2, 50, t0);
-        assertThat(agg.record(1, 11, t0.plusSeconds(60))).singleElement().extracting(Reading::sensorId).isEqualTo(1L);
-        assertThat(agg.record(2, 51, t0.plusSeconds(60))).singleElement().extracting(Reading::avg).isEqualTo(50.0);
+        assertThat(agg.record(1, 11, t0.plusSeconds(60)))
+                .singleElement()
+                .extracting(Reading::sensorId)
+                .isEqualTo(1L);
+        assertThat(agg.record(2, 51, t0.plusSeconds(60)))
+                .singleElement()
+                .extracting(Reading::avg)
+                .isEqualTo(50.0);
     }
 
     @Test
     void drainReturnsOpenBuckets() {
         agg.record(1, 10, t0);
         agg.record(2, 20, t0.plusSeconds(5));
-        assertThat(agg.drain()).containsExactlyInAnyOrder(
-                new Reading(1, t0, 10, 10, 10), new Reading(2, t0, 20, 20, 20));
+        assertThat(agg.drain())
+                .containsExactlyInAnyOrder(
+                        new Reading(1, t0, 10, 10, 10), new Reading(2, t0, 20, 20, 20));
         assertThat(agg.drain()).isEmpty();
     }
 }

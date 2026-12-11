@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Gerçek PostgreSQL (homepilot_test) üzerinde çalışan testlerin ortak tabanı.
- * Spring bağlamları sınıflar arasında paylaşıldığı için her test sınıfı ilk testinden önce
- * veritabanını sıfırlar ve bellekteki durumu yeniden yükler; böylece sonuç çalışma sırasından bağımsızdır.
+ * Gerçek PostgreSQL (homepilot_test) üzerinde çalışan testlerin ortak tabanı. Spring bağlamları
+ * sınıflar arasında paylaşıldığı için her test sınıfı ilk testinden önce veritabanını sıfırlar ve
+ * bellekteki durumu yeniden yükler; böylece sonuç çalışma sırasından bağımsızdır.
  */
 @SpringBootTest
 @ActiveProfiles("test")

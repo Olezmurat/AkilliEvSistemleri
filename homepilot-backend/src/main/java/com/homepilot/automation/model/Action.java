@@ -13,7 +13,10 @@ import tools.jackson.databind.JsonNode;
 })
 public sealed interface Action {
 
-    enum Level { INFO, WARNING }
+    enum Level {
+        INFO,
+        WARNING
+    }
 
     /** {@code value} komuta göre bool/sayı/metin ya da yok (LOCK, UNLOCK). */
     @JsonInclude(JsonInclude.Include.NON_NULL)

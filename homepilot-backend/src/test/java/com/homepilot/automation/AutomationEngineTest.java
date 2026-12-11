@@ -20,7 +20,6 @@ import com.homepilot.simulation.SimClock;
 import com.homepilot.simulation.SimulationEngine;
 import com.homepilot.simulation.SimulationSettings;
 import com.homepilot.simulation.SimulationTicker;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -35,6 +34,7 @@ class AutomationEngineTest extends IntegrationTest {
 
     /** 12:00 İstanbul. */
     static final Instant NOON = Instant.parse("2026-12-11T09:00:00Z");
+
     static final JsonNodeFactory J = JsonNodeFactory.instance;
 
     @Autowired RuleRepository rules;
@@ -58,9 +58,10 @@ class AutomationEngineTest extends IntegrationTest {
         jdbc.sql("delete from automation_rules where name like 'T-%'").update();
         bus.publish(new AutomationChangedEvent());
         engine.awaitIdle();
-        unsubscribe = bus.subscribe(e -> {
-            if (e instanceof AutomationFiredEvent f) fired.add(f);
-        });
+        unsubscribe =
+                bus.subscribe(e -> {
+                    if (e instanceof AutomationFiredEvent f) fired.add(f);
+                });
     }
 
     @AfterEach
@@ -74,15 +75,26 @@ class AutomationEngineTest extends IntegrationTest {
     }
 
     long id(String table, String name) {
-        return jdbc.sql("select id from " + table + " where name = :n").param("n", name).query(Long.class).single();
+        return jdbc.sql("select id from " + table + " where name = :n")
+                .param("n", name)
+                .query(Long.class)
+                .single();
     }
 
     long admin() {
         return jdbc.sql("select id from users where username = 'admin'").query(Long.class).single();
     }
 
-    long createRule(String name, Trigger trigger, List<Condition> conditions, List<Action> actions, int cooldown) throws Exception {
-        long ruleId = rules.insert(new RuleRequest("T-" + name, true, trigger, conditions, actions, cooldown));
+    long createRule(
+            String name,
+            Trigger trigger,
+            List<Condition> conditions,
+            List<Action> actions,
+            int cooldown)
+            throws Exception {
+        long ruleId =
+                rules.insert(
+                        new RuleRequest("T-" + name, true, trigger, conditions, actions, cooldown));
         bus.publish(new AutomationChangedEvent());
         engine.awaitIdle();
         return ruleId;
@@ -94,17 +106,24 @@ class AutomationEngineTest extends IntegrationTest {
 
     /** Sensör değerini simülasyon yayınlamış gibi bildirir. */
     void sensorChanges(String name, double value) throws Exception {
-        Sensor s = home.sensors().stream().filter(x -> x.name().equals(name)).findFirst().orElseThrow();
+        Sensor s =
+                home.sensors().stream()
+                        .filter(x -> x.name().equals(name))
+                        .findFirst()
+                        .orElseThrow();
         Sensor next = s.withValue(value, clock.now());
-        engine.submit(() -> {
-            home.putSensor(next);
-            bus.publish(new SensorUpdatedEvent(SensorDto.from(next)));
-            return null;
-        }).get();
+        engine.submit(
+                        () -> {
+                            home.putSensor(next);
+                            bus.publish(new SensorUpdatedEvent(SensorDto.from(next)));
+                            return null;
+                        })
+                .get();
         engine.awaitIdle();
     }
 
-    void command(String device, String action, tools.jackson.databind.JsonNode value) throws Exception {
+    void command(String device, String action, tools.jackson.databind.JsonNode value)
+            throws Exception {
         commands.execute(id("devices", device), new CommandRequest(action, value), admin());
         engine.awaitIdle();
     }
@@ -146,16 +165,29 @@ class AutomationEngineTest extends IntegrationTest {
         sensorChanges("Mutfak Sıcaklığı", 24);
         sensorChanges("Mutfak Sıcaklığı", 27);
         assertThat(messages()).hasSize(2);
-        assertThat(rules.findById(fired.getFirst().ruleId()).orElseThrow().lastFiredAt()).isEqualTo(NOON.plusSeconds(601));
+        assertThat(rules.findById(fired.getFirst().ruleId()).orElseThrow().lastFiredAt())
+                .isEqualTo(NOON.plusSeconds(601));
     }
 
     @Test
     void conditionsGateFiring() throws Exception {
         sensorChanges("Mutfak Sıcaklığı", 21);
-        createRule("gece", mutfakAbove(26), List.of(new Condition.TimeRange("22:00", "06:00")), List.of(notify("gece")), 0);
-        createRule("kilitli", mutfakAbove(26),
-                List.of(new Condition.DeviceState(id("devices", "Giriş Kapısı Kilidi"), "locked", J.booleanNode(true))),
-                List.of(notify("kilitli")), 0);
+        createRule(
+                "gece",
+                mutfakAbove(26),
+                List.of(new Condition.TimeRange("22:00", "06:00")),
+                List.of(notify("gece")),
+                0);
+        createRule(
+                "kilitli",
+                mutfakAbove(26),
+                List.of(
+                        new Condition.DeviceState(
+                                id("devices", "Giriş Kapısı Kilidi"),
+                                "locked",
+                                J.booleanNode(true))),
+                List.of(notify("kilitli")),
+                0);
 
         sensorChanges("Mutfak Sıcaklığı", 27); // 12:00: gece kuralı sağlanmaz
         assertThat(messages()).containsExactly("kilitli");
@@ -165,10 +197,18 @@ class AutomationEngineTest extends IntegrationTest {
     void chainStopsAtDepthThree() throws Exception {
         long lamp = id("devices", "Salon Lambası");
         command("Salon Lambası", "SET_POWER", J.booleanNode(false));
-        createRule("kapat", new Trigger.DeviceState(lamp, "on", J.booleanNode(true)), List.of(),
-                List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(false))), 0);
-        createRule("aç", new Trigger.DeviceState(lamp, "on", J.booleanNode(false)), List.of(),
-                List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(true))), 0);
+        createRule(
+                "kapat",
+                new Trigger.DeviceState(lamp, "on", J.booleanNode(true)),
+                List.of(),
+                List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(false))),
+                0);
+        createRule(
+                "aç",
+                new Trigger.DeviceState(lamp, "on", J.booleanNode(false)),
+                List.of(),
+                List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(true))),
+                0);
         long before = automationEvents();
 
         command("Salon Lambası", "SET_POWER", J.booleanNode(true)); // derinlik 1
@@ -180,7 +220,9 @@ class AutomationEngineTest extends IntegrationTest {
     }
 
     long automationEvents() {
-        return jdbc.sql("select count(*) from device_events where actor_type = 'AUTOMATION'").query(Long.class).single();
+        return jdbc.sql("select count(*) from device_events where actor_type = 'AUTOMATION'")
+                .query(Long.class)
+                .single();
     }
 
     @Test
@@ -199,8 +241,12 @@ class AutomationEngineTest extends IntegrationTest {
     @Test
     void timeRuleConditionsUseTriggerTimeNotTickEnd() throws Exception {
         // 60x: tick (12:00, 12:05] biter; kural 12:03'te, koşul aralığı 12:04'te bitiyor
-        createRule("saat-koşul", new Trigger.Time("12:03", null),
-                List.of(new Condition.TimeRange("11:00", "12:04")), List.of(notify("aralıkta")), 0);
+        createRule(
+                "saat-koşul",
+                new Trigger.Time("12:03", null),
+                List.of(new Condition.TimeRange("11:00", "12:04")),
+                List.of(notify("aralıkta")),
+                0);
         ticker.updateSettings(new SimulationSettings(60, false));
 
         ticker.runTick();
@@ -213,9 +259,15 @@ class AutomationEngineTest extends IntegrationTest {
     void failingActionDoesNotStopOthers() throws Exception {
         // doğrulamayı atlayarak doğrudan kaydedilmiş bozuk aksiyon: lambaya SET_MODE
         sensorChanges("Mutfak Sıcaklığı", 21);
-        createRule("bozuk", mutfakAbove(26), List.of(), List.of(
-                new Action.DeviceCommand(id("devices", "Mutfak Lambası"), "SET_MODE", J.stringNode("COOL")),
-                notify("yine de")), 0);
+        createRule(
+                "bozuk",
+                mutfakAbove(26),
+                List.of(),
+                List.of(
+                        new Action.DeviceCommand(
+                                id("devices", "Mutfak Lambası"), "SET_MODE", J.stringNode("COOL")),
+                        notify("yine de")),
+                0);
 
         sensorChanges("Mutfak Sıcaklığı", 27);
 
@@ -226,7 +278,10 @@ class AutomationEngineTest extends IntegrationTest {
     void disabledOrEditedRuleUsesLatestVersion() throws Exception {
         sensorChanges("Mutfak Sıcaklığı", 21);
         long ruleId = createRule("sürüm", mutfakAbove(26), List.of(), List.of(notify("v1")), 0);
-        rules.update(ruleId, new RuleRequest("T-sürüm", true, mutfakAbove(26), List.of(), List.of(notify("v2")), 0));
+        rules.update(
+                ruleId,
+                new RuleRequest(
+                        "T-sürüm", true, mutfakAbove(26), List.of(), List.of(notify("v2")), 0));
         bus.publish(new AutomationChangedEvent());
         engine.awaitIdle();
 
@@ -245,7 +300,12 @@ class AutomationEngineTest extends IntegrationTest {
     void deviceStateRuleWorksWhilePaused() throws Exception {
         long lamp = id("devices", "Banyo Lambası");
         command("Banyo Lambası", "SET_POWER", J.booleanNode(false));
-        createRule("banyo", new Trigger.DeviceState(lamp, "on", J.booleanNode(true)), List.of(), List.of(notify("banyo açık")), 0);
+        createRule(
+                "banyo",
+                new Trigger.DeviceState(lamp, "on", J.booleanNode(true)),
+                List.of(),
+                List.of(notify("banyo açık")),
+                0);
         createRule("saat", new Trigger.Time("12:00", null), List.of(), List.of(notify("saat")), 0);
         ticker.updateSettings(new SimulationSettings(60, true));
 
@@ -261,19 +321,30 @@ class AutomationEngineTest extends IntegrationTest {
         long lamp = id("devices", "Koridor Lambası");
         command("Koridor Lambası", "SET_POWER", J.booleanNode(false));
         sensorChanges("Mutfak Sıcaklığı", 21);
-        long ruleId = createRule("koridor", mutfakAbove(26), List.of(),
-                List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(true))), 0);
+        long ruleId =
+                createRule(
+                        "koridor",
+                        mutfakAbove(26),
+                        List.of(),
+                        List.of(new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(true))),
+                        0);
 
         sensorChanges("Mutfak Sıcaklığı", 27);
 
-        assertThat(fired).singleElement().satisfies(f -> {
-            assertThat(f.ruleId()).isEqualTo(ruleId);
-            assertThat(f.ruleName()).isEqualTo("T-koridor");
-            assertThat(f.message()).isNull();
-            assertThat(f.firedAt()).isEqualTo(NOON);
-        });
-        var last = jdbc.sql("select actor_type, actor_id from device_events where device_id = :d order by id desc limit 1")
-                .param("d", lamp).query((rs, n) -> rs.getString(1) + ":" + rs.getLong(2)).single();
+        assertThat(fired)
+                .singleElement()
+                .satisfies(f -> {
+                    assertThat(f.ruleId()).isEqualTo(ruleId);
+                    assertThat(f.ruleName()).isEqualTo("T-koridor");
+                    assertThat(f.message()).isNull();
+                    assertThat(f.firedAt()).isEqualTo(NOON);
+                });
+        var last =
+                jdbc.sql(
+                                "select actor_type, actor_id from device_events where device_id = :d order by id desc limit 1")
+                        .param("d", lamp)
+                        .query((rs, n) -> rs.getString(1) + ":" + rs.getLong(2))
+                        .single();
         assertThat(last).isEqualTo("AUTOMATION:" + ruleId);
         assertThat(home.get(lamp).orElseThrow().state().get("on").asBoolean()).isTrue();
         command("Koridor Lambası", "SET_POWER", J.booleanNode(false));

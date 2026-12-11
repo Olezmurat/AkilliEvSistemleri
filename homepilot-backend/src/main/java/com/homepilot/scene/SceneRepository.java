@@ -13,7 +13,8 @@ import tools.jackson.databind.ObjectMapper;
 @Repository
 public class SceneRepository {
 
-    private static final TypeReference<List<Action.DeviceCommand>> ACTIONS = new TypeReference<>() {};
+    private static final TypeReference<List<Action.DeviceCommand>> ACTIONS =
+            new TypeReference<>() {};
 
     private final JdbcClient jdbc;
     private final ObjectMapper mapper;
@@ -24,27 +25,36 @@ public class SceneRepository {
     }
 
     public List<Scene> findAll() {
-        return jdbc.sql("select id, name, sort_order, actions from scenes order by sort_order, id").query(this::map).list();
+        return jdbc.sql("select id, name, sort_order, actions from scenes order by sort_order, id")
+                .query(this::map)
+                .list();
     }
 
     public Optional<Scene> findById(long id) {
-        return jdbc.sql("select id, name, sort_order, actions from scenes where id = :id").param("id", id)
-                .query(this::map).optional();
+        return jdbc.sql("select id, name, sort_order, actions from scenes where id = :id")
+                .param("id", id)
+                .query(this::map)
+                .optional();
     }
 
     public boolean exists(long id) {
-        return jdbc.sql("select exists (select 1 from scenes where id = :id)").param("id", id)
-                .query(Boolean.class).single();
+        return jdbc.sql("select exists (select 1 from scenes where id = :id)")
+                .param("id", id)
+                .query(Boolean.class)
+                .single();
     }
 
     public long insert(String name, List<Action.DeviceCommand> actions) {
-        return jdbc.sql("""
+        return jdbc.sql(
+                        """
                         insert into scenes (name, sort_order, actions)
                         values (:name, (select coalesce(max(sort_order), 0) + 1 from scenes), cast(:actions as jsonb))
-                        returning id""")
+                        returning id\
+                        """)
                 .param("name", name.strip())
                 .param("actions", mapper.writerFor(ACTIONS).writeValueAsString(actions))
-                .query(Long.class).single();
+                .query(Long.class)
+                .single();
     }
 
     public boolean delete(long id) {
@@ -52,7 +62,10 @@ public class SceneRepository {
     }
 
     private Scene map(ResultSet rs, int n) throws SQLException {
-        return new Scene(rs.getLong("id"), rs.getString("name"), rs.getInt("sort_order"),
+        return new Scene(
+                rs.getLong("id"),
+                rs.getString("name"),
+                rs.getInt("sort_order"),
                 mapper.readValue(rs.getString("actions"), ACTIONS));
     }
 }

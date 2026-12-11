@@ -33,9 +33,10 @@ public class ReadingsController {
 
     /** Varsayılan aralık: simüle zamanda son 24 saat. En fazla 360 nokta döner. */
     @GetMapping
-    public List<Point> list(@PathVariable long id,
-                            @RequestParam(required = false) Instant from,
-                            @RequestParam(required = false) Instant to) {
+    public List<Point> list(
+            @PathVariable long id,
+            @RequestParam(required = false) Instant from,
+            @RequestParam(required = false) Instant to) {
         home.sensor(id).orElseThrow(() -> new NotFoundException("Sensör bulunamadı"));
         Instant end = to != null ? to : clock.now();
         Instant start = from != null ? from : end.minus(Duration.ofHours(24));

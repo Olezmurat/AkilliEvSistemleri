@@ -1,7 +1,7 @@
 package com.homepilot.stream;
 
-import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.AutomationFiredEvent;
+import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
 import com.homepilot.event.SimulationUpdatedEvent;
@@ -30,7 +30,9 @@ public class SseHub {
 
     @Autowired
     public SseHub(EventBus bus) {
-        this(bus, Executors.newSingleThreadExecutor(Thread.ofVirtual().name("sse-sender").factory()));
+        this(
+                bus,
+                Executors.newSingleThreadExecutor(Thread.ofVirtual().name("sse-sender").factory()));
     }
 
     SseHub(EventBus bus, Executor sender) {
@@ -41,13 +43,14 @@ public class SseHub {
                 case SensorUpdatedEvent e -> broadcast("sensor.updated", e.sensor());
                 case SimulationUpdatedEvent e -> broadcast("simulation.updated", e.status());
                 case AutomationFiredEvent e -> broadcast("automation.fired", e);
-                default -> { }
+                default -> {}
             }
         });
     }
 
     public SseEmitter register() {
-        SseEmitter emitter = new SseEmitter(0L); // zaman aşımı yok; heartbeat bağlantıyı canlı tutar
+        SseEmitter emitter =
+                new SseEmitter(0L); // zaman aşımı yok; heartbeat bağlantıyı canlı tutar
         add(emitter);
         return emitter;
     }

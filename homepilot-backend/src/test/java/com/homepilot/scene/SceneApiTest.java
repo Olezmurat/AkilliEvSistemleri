@@ -36,7 +36,10 @@ class SceneApiTest extends ApiTest {
     final JsonMapper json = JsonMapper.builder().build();
 
     long id(String table, String name) {
-        return jdbc.sql("select id from " + table + " where name = :n").param("n", name).query(Long.class).single();
+        return jdbc.sql("select id from " + table + " where name = :n")
+                .param("n", name)
+                .query(Long.class)
+                .single();
     }
 
     boolean on(String device) {
@@ -44,7 +47,11 @@ class SceneApiTest extends ApiTest {
     }
 
     boolean locked() {
-        return home.get(id("devices", "Giriş Kapısı Kilidi")).orElseThrow().state().get("locked").asBoolean();
+        return home.get(id("devices", "Giriş Kapısı Kilidi"))
+                .orElseThrow()
+                .state()
+                .get("locked")
+                .asBoolean();
     }
 
     @Test
@@ -61,7 +68,10 @@ class SceneApiTest extends ApiTest {
     @Test
     void memberRunsSceneAndDevicesChange() throws Exception {
         MockHttpSession s = loginAsMember();
-        mvc.perform(post("/api/v1/scenes/" + id("scenes", "Eve geldim") + "/run").session(s).with(csrf()))
+        mvc.perform(
+                        post("/api/v1/scenes/" + id("scenes", "Eve geldim") + "/run")
+                                .session(s)
+                                .with(csrf()))
                 .andExpect(status().isOk());
         assertThat(on("Salon Lambası")).isTrue();
 
@@ -80,33 +90,52 @@ class SceneApiTest extends ApiTest {
     }
 
     long sceneEvents(long sceneId) {
-        return jdbc.sql("select count(*) from device_events where actor_type = 'SCENE' and actor_id = :s")
-                .param("s", sceneId).query(Long.class).single();
+        return jdbc.sql(
+                        "select count(*) from device_events where actor_type = 'SCENE' and actor_id = :s")
+                .param("s", sceneId)
+                .query(Long.class)
+                .single();
     }
 
     @Test
     void ownerCreatesAndDeletesScene() throws Exception {
         MockHttpSession s = loginAsOwner();
-        String body = """
+        String body =
+                """
                 {"name": "Film", "actions": [
                   {"type": "DEVICE_COMMAND", "deviceId": %d, "action": "SET_BRIGHTNESS", "value": 20},
                   {"type": "DEVICE_COMMAND", "deviceId": %d, "action": "SET_POWER", "value": true}
-                ]}""".formatted(id("devices", "Salon Lambası"), id("devices", "TV Prizi"));
-        String created = mvc.perform(post("/api/v1/scenes").session(s).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("Film"))
-                .andExpect(jsonPath("$.actions.length()").value(2))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+                ]}\
+                """
+                        .formatted(id("devices", "Salon Lambası"), id("devices", "TV Prizi"));
+        String created =
+                mvc.perform(
+                                post("/api/v1/scenes")
+                                        .session(s)
+                                        .with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(body))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.name").value("Film"))
+                        .andExpect(jsonPath("$.actions.length()").value(2))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8);
         long sceneId = json.readTree(created).get("id").asLong();
-        mvc.perform(get("/api/v1/scenes").session(s)).andExpect(jsonPath("$[3].name").value("Film"));
+        mvc.perform(get("/api/v1/scenes").session(s))
+                .andExpect(jsonPath("$[3].name").value("Film"));
 
-        mvc.perform(post("/api/v1/scenes").session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"Boş\",\"actions\":[]}"))
+        mvc.perform(
+                        post("/api/v1/scenes")
+                                .session(s)
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\":\"Boş\",\"actions\":[]}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("En az 1, en fazla 20 komut olmalı"));
 
-        mvc.perform(delete("/api/v1/scenes/" + sceneId).session(s).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/scenes/" + sceneId).session(s).with(csrf()))
+                .andExpect(status().isNoContent());
         mvc.perform(post("/api/v1/scenes/" + sceneId + "/run").session(s).with(csrf()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Sahne bulunamadı"));
@@ -115,8 +144,15 @@ class SceneApiTest extends ApiTest {
     @Test
     void cannotDeleteSceneUsedByRule() throws Exception {
         long scene = id("scenes", "Evden çıkış");
-        long ruleId = rules.insert(new RuleRequest("T-çıkış", false, new Trigger.Time("08:00", null), List.of(),
-                List.of(new Action.RunScene(scene)), 0));
+        long ruleId =
+                rules.insert(
+                        new RuleRequest(
+                                "T-çıkış",
+                                false,
+                                new Trigger.Time("08:00", null),
+                                List.of(),
+                                List.of(new Action.RunScene(scene)),
+                                0));
         try {
             mvc.perform(delete("/api/v1/scenes/" + scene).session(loginAsOwner()).with(csrf()))
                     .andExpect(status().isConflict())
@@ -129,8 +165,12 @@ class SceneApiTest extends ApiTest {
     @Test
     void memberCannotCreateOrDeleteScene() throws Exception {
         MockHttpSession s = loginAsMember();
-        mvc.perform(post("/api/v1/scenes").session(s).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"x\",\"actions\":[]}"))
+        mvc.perform(
+                        post("/api/v1/scenes")
+                                .session(s)
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"name\":\"x\",\"actions\":[]}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/scenes/" + id("scenes", "Eve geldim")).session(s).with(csrf()))
                 .andExpect(status().isForbidden());
@@ -140,18 +180,40 @@ class SceneApiTest extends ApiTest {
     void ruleRunSceneActionAppliesScene() throws Exception {
         MockHttpSession s = loginAsOwner();
         long lamp = id("devices", "Mutfak Lambası");
-        mvc.perform(post("/api/v1/devices/" + lamp + "/commands").session(s).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"SET_POWER\",\"value\":false}"));
-        long ruleId = rules.insert(new RuleRequest("T-mutfak", true,
-                new Trigger.DeviceState(lamp, "on", tools.jackson.databind.node.JsonNodeFactory.instance.booleanNode(true)),
-                List.of(), List.of(new Action.RunScene(id("scenes", "İyi geceler"))), 0));
+        mvc.perform(
+                post("/api/v1/devices/" + lamp + "/commands")
+                        .session(s)
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"SET_POWER\",\"value\":false}"));
+        long ruleId =
+                rules.insert(
+                        new RuleRequest(
+                                "T-mutfak",
+                                true,
+                                new Trigger.DeviceState(
+                                        lamp,
+                                        "on",
+                                        tools.jackson.databind.node.JsonNodeFactory.instance
+                                                .booleanNode(true)),
+                                List.of(),
+                                List.of(new Action.RunScene(id("scenes", "İyi geceler"))),
+                                0));
         bus.publish(new AutomationChangedEvent());
         engine.awaitIdle();
         try {
-            mvc.perform(post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands").session(s).with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"SET_POWER\",\"value\":true}"));
-            mvc.perform(post("/api/v1/devices/" + lamp + "/commands").session(s).with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"SET_POWER\",\"value\":true}"));
+            mvc.perform(
+                    post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands")
+                            .session(s)
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"action\":\"SET_POWER\",\"value\":true}"));
+            mvc.perform(
+                    post("/api/v1/devices/" + lamp + "/commands")
+                            .session(s)
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"action\":\"SET_POWER\",\"value\":true}"));
             engine.awaitIdle();
 
             assertThat(on("Salon Lambası")).isFalse(); // sahne kapattı

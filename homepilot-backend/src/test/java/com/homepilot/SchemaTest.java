@@ -13,8 +13,12 @@ class SchemaTest extends IntegrationTest {
     @Test
     void seedHomeHasFiveRoomsAndTwelveDevices() {
         assertThat(jdbc.sql("select count(*) from rooms").query(Long.class).single()).isEqualTo(5);
-        assertThat(jdbc.sql("select count(*) from devices").query(Long.class).single()).isEqualTo(12);
-        assertThat(jdbc.sql("select name from rooms order by sort_order").query(String.class).list())
+        assertThat(jdbc.sql("select count(*) from devices").query(Long.class).single())
+                .isEqualTo(12);
+        assertThat(
+                        jdbc.sql("select name from rooms order by sort_order")
+                                .query(String.class)
+                                .list())
                 .containsExactly("Salon", "Mutfak", "Yatak Odası", "Banyo", "Koridor");
     }
 }
