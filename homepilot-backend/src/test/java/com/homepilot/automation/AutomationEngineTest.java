@@ -18,8 +18,8 @@ import com.homepilot.sensor.SensorDto;
 import com.homepilot.simulation.HomeState;
 import com.homepilot.simulation.SimClock;
 import com.homepilot.simulation.SimulationEngine;
-import com.homepilot.simulation.SimulationSettings;
 import com.homepilot.simulation.SimulationTicker;
+import com.homepilot.simulation.TestSettings;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -53,7 +53,7 @@ class AutomationEngineTest extends IntegrationTest {
     void setUp() throws Exception {
         ticker.setRng(() -> 0.5);
         ticker.reset();
-        ticker.updateSettings(new SimulationSettings(1, false));
+        ticker.updateSettings(TestSettings.settings(1, false));
         clock.set(NOON);
         jdbc.sql("delete from automation_rules where name like 'T-%'").update();
         bus.publish(new AutomationChangedEvent());
@@ -70,7 +70,7 @@ class AutomationEngineTest extends IntegrationTest {
         jdbc.sql("delete from automation_rules where name like 'T-%'").update();
         bus.publish(new AutomationChangedEvent());
         ticker.setRng(com.homepilot.simulation.model.Rng.system());
-        ticker.updateSettings(new SimulationSettings(1, false));
+        ticker.updateSettings(TestSettings.settings(1, false));
         engine.awaitIdle();
     }
 
@@ -228,7 +228,7 @@ class AutomationEngineTest extends IntegrationTest {
     @Test
     void timeTriggerFiresOnceWithinTickWindow() throws Exception {
         createRule("saat", new Trigger.Time("12:03", null), List.of(), List.of(notify("12:03")), 0);
-        ticker.updateSettings(new SimulationSettings(60, false)); // tick = 5 simüle dakika
+        ticker.updateSettings(TestSettings.settings(60, false)); // tick = 5 simüle dakika
 
         ticker.runTick(); // (12:00, 12:05]
         engine.awaitIdle();
@@ -247,7 +247,7 @@ class AutomationEngineTest extends IntegrationTest {
                 List.of(new Condition.TimeRange("11:00", "12:04")),
                 List.of(notify("aralıkta")),
                 0);
-        ticker.updateSettings(new SimulationSettings(60, false));
+        ticker.updateSettings(TestSettings.settings(60, false));
 
         ticker.runTick();
         engine.awaitIdle();
@@ -307,7 +307,7 @@ class AutomationEngineTest extends IntegrationTest {
                 List.of(notify("banyo açık")),
                 0);
         createRule("saat", new Trigger.Time("12:00", null), List.of(), List.of(notify("saat")), 0);
-        ticker.updateSettings(new SimulationSettings(60, true));
+        ticker.updateSettings(TestSettings.settings(60, true));
 
         ticker.runTick();
         command("Banyo Lambası", "SET_POWER", J.booleanNode(true));

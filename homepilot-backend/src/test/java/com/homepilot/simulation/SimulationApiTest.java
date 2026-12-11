@@ -23,7 +23,7 @@ class SimulationApiTest extends ApiTest {
 
     @AfterEach
     void restore() throws Exception {
-        ticker.updateSettings(new SimulationSettings(1, false));
+        ticker.updateSettings(TestSettings.settings(1, false));
     }
 
     ResultActions putSettings(MockHttpSession s, String body) throws Exception {

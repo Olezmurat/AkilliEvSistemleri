@@ -9,10 +9,4 @@ import jakarta.validation.constraints.NotNull;
 public record SimulationSettings(
         @Min(1) @Max(60) int speed,
         boolean paused,
-        @NotNull(message = "Dış sıcaklık profili seçilmeli") OutdoorProfile outdoorProfile) {
-
-    /** Profili belirtmeyen iç kullanım (testler, varsayılan): BAHAR. */
-    public SimulationSettings(int speed, boolean paused) {
-        this(speed, paused, OutdoorProfile.BAHAR);
-    }
-}
+        @NotNull(message = "Dış sıcaklık profili seçilmeli") OutdoorProfile outdoorProfile) {}
