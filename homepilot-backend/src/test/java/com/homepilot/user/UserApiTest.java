@@ -1,6 +1,7 @@
 package com.homepilot.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -389,5 +390,54 @@ class UserApiTest extends ApiTest {
                                 .query(Boolean.class)
                                 .single())
                 .isTrue();
+    }
+
+    @Autowired UserService userService;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void secondDemotionWaitsForLockThenIsRejected() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        long adminId = userRepo.findByUsername(ADMIN).orElseThrow().id();
+        long otherId = createUser(owner, "ikinci-sahip", "OWNER");
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first =
+                    pool.submit(() ->
+                            tx.executeWithoutResult(status -> {
+                                userRepo.lockEnabledOwners();
+                                userRepo.update(adminId, "Ev Sahibi", Role.MEMBER, true, null);
+                                locked.countDown();
+                                try {
+                                    release.await();
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                }
+                            }));
+            assertThat(locked.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            Future<UserDto> second =
+                    pool.submit(() ->
+                            userService.update(
+                                    otherId,
+                                    new UserRequests.Update("X", Role.MEMBER, true, null)));
+            Thread.sleep(500);
+            assertThat(second.isDone()).as("ikinci düşürme kilidi beklemeli").isFalse();
+            release.countDown();
+            first.get();
+            assertThatThrownBy(second::get)
+                    .hasCauseInstanceOf(com.homepilot.common.ApiException.ConflictException.class);
+            assertThat(
+                            jdbc.sql("select count(*) from users where role = 'OWNER' and enabled")
+                                    .query(Long.class)
+                                    .single())
+                    .isEqualTo(1L);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+            resetUsers();
+        }
     }
 }
