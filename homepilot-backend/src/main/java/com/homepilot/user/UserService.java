@@ -91,10 +91,7 @@ public class UserService {
     }
 
     private UserDto find(long id) {
-        return users.findAll().stream()
-                .filter(u -> u.id() == id)
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MSG));
+        return users.findDtoById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND_MSG));
     }
 
     /** Geçerli şifrenin özetini, geçersizse null döner. */

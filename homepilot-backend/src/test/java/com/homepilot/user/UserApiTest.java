@@ -336,6 +336,33 @@ class UserApiTest extends ApiTest {
     }
 
     @Test
+    void displayNameIsStrippedAndBlankOrLongRejected() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"bosluklu","displayName":"  Ayşe Yılmaz  ","password":"sifre-12345","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.displayName").value("Ayşe Yılmaz"));
+        for (String bad : List.of("\\n\\t ", "x".repeat(101))) {
+            send(
+                            post("/api/v1/users"),
+                            owner,
+                            """
+                            {"username":"adsiz","displayName":"%s","password":"sifre-12345","role":"MEMBER"}\
+                            """
+                                    .formatted(bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.detail")
+                                    .value("Görünen ad 1 ile 100 karakter arasında olmalı"));
+        }
+    }
+
+    @Test
     void missingRoleOrEnabledIs400AndChangesNothing() throws Exception {
         resetUsers();
         MockHttpSession owner = loginAsOwner();

@@ -47,18 +47,28 @@ public class UserRepository {
                 .optional();
     }
 
+    private static final String DTO_COLUMNS =
+            "select id, username, display_name, role, enabled, created_at from users";
+
     public List<UserDto> findAll() {
-        return jdbc.sql(
-                        "select id, username, display_name, role, enabled, created_at from users order by id")
-                .query((rs, n) ->
-                        new UserDto(
-                                rs.getLong("id"),
-                                rs.getString("username"),
-                                rs.getString("display_name"),
-                                Role.valueOf(rs.getString("role")),
-                                rs.getBoolean("enabled"),
-                                rs.getTimestamp("created_at").toInstant()))
-                .list();
+        return jdbc.sql(DTO_COLUMNS + " order by id").query(UserRepository::mapDto).list();
+    }
+
+    public Optional<UserDto> findDtoById(long id) {
+        return jdbc.sql(DTO_COLUMNS + " where id = :id")
+                .param("id", id)
+                .query(UserRepository::mapDto)
+                .optional();
+    }
+
+    private static UserDto mapDto(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new UserDto(
+                rs.getLong("id"),
+                rs.getString("username"),
+                rs.getString("display_name"),
+                Role.valueOf(rs.getString("role")),
+                rs.getBoolean("enabled"),
+                rs.getTimestamp("created_at").toInstant());
     }
 
     public long count() {
