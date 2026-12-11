@@ -88,6 +88,12 @@
       <artifactId>bcprov-jdk18on</artifactId>
       <version>1.80</version>
     </dependency>
+    <!-- web-push'un yanıt türü (HttpResponse) derleme sırasında gerekir; kütüphane yalnızca runtime ile getiriyor -->
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpcore</artifactId>
+      <version>4.4.16</version>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>

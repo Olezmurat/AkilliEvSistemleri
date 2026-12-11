@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.homepilot.ApiTest;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ class PushApiTest extends ApiTest {
     @Autowired JdbcClient jdbc;
 
     @BeforeEach
+    @AfterEach
     void clean() {
         jdbc.sql("delete from push_subscriptions").update();
     }
@@ -162,6 +164,13 @@ class PushApiTest extends ApiTest {
     @Nested
     @TestPropertySource(properties = "homepilot.push.private-key=")
     class WhenPushDisabled {
+
+        @Autowired java.util.Optional<PushSender> sender;
+
+        @Test
+        void noSenderWhenKeysMissing() {
+            assertThat(sender).isEmpty();
+        }
 
         @Test
         void disabledPushIs409() throws Exception {

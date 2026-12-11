@@ -317,6 +317,29 @@ class AutomationEngineTest extends IntegrationTest {
     }
 
     @Test
+    void notifyCarriesActionIndex() throws Exception {
+        long lamp = id("devices", "Koridor Lambası");
+        sensorChanges("Mutfak Sıcaklığı", 21);
+        createRule(
+                "sıra",
+                mutfakAbove(26),
+                List.of(),
+                List.of(
+                        notify("ilk"),
+                        new Action.DeviceCommand(lamp, "SET_POWER", J.booleanNode(true)),
+                        new Action.Notify("son", Action.Level.WARNING)),
+                0);
+
+        sensorChanges("Mutfak Sıcaklığı", 27);
+
+        assertThat(fired)
+                .extracting(AutomationFiredEvent::message, AutomationFiredEvent::actionIndex)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("ilk", 0),
+                        org.assertj.core.groups.Tuple.tuple("son", 2));
+    }
+
+    @Test
     void firingPublishesAutomationFiredAndLogsActor() throws Exception {
         long lamp = id("devices", "Koridor Lambası");
         command("Koridor Lambası", "SET_POWER", J.booleanNode(false));
@@ -337,6 +360,7 @@ class AutomationEngineTest extends IntegrationTest {
                     assertThat(f.ruleId()).isEqualTo(ruleId);
                     assertThat(f.ruleName()).isEqualTo("T-koridor");
                     assertThat(f.message()).isNull();
+                    assertThat(f.actionIndex()).isEqualTo(-1);
                     assertThat(f.firedAt()).isEqualTo(NOON);
                 });
         var last =

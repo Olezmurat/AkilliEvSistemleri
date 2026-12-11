@@ -221,11 +221,13 @@ public class AutomationEngine {
         Rule firedRule = current.withLastFiredAt(now);
         rules = rules.stream().map(r -> r.id() == firedRule.id() ? firedRule : r).toList();
 
-        List<Action.Notify> notifications = new ArrayList<>();
+        List<Map.Entry<Integer, Action.Notify>> notifications = new ArrayList<>();
         int outer = executingDepth;
         executingDepth = depth;
         try {
-            for (Action action : current.actions()) {
+            List<Action> actions = current.actions();
+            for (int i = 0; i < actions.size(); i++) {
+                Action action = actions.get(i);
                 try {
                     switch (action) {
                         case Action.DeviceCommand dc ->
@@ -235,7 +237,7 @@ public class AutomationEngine {
                                         ActorType.AUTOMATION,
                                         current.id());
                         case Action.RunScene rs -> scenes.runOnEngine(rs.sceneId());
-                        case Action.Notify n -> notifications.add(n);
+                        case Action.Notify n -> notifications.add(Map.entry(i, n));
                     }
                 } catch (RuntimeException e) {
                     log.warn(
@@ -250,12 +252,14 @@ public class AutomationEngine {
         }
 
         if (notifications.isEmpty()) {
-            bus.publish(new AutomationFiredEvent(current.id(), current.name(), now, null, null));
+            bus.publish(
+                    new AutomationFiredEvent(current.id(), current.name(), now, null, null, -1));
         }
-        for (Action.Notify n : notifications) {
+        for (Map.Entry<Integer, Action.Notify> e : notifications) {
+            Action.Notify n = e.getValue();
             bus.publish(
                     new AutomationFiredEvent(
-                            current.id(), current.name(), now, n.message(), n.level()));
+                            current.id(), current.name(), now, n.message(), n.level(), e.getKey()));
         }
         log.info("Otomasyon çalıştı: '{}' (derinlik {})", current.name(), depth);
     }
