@@ -40,6 +40,7 @@ class SimulationTickerTest extends IntegrationTest {
     void setUp() throws Exception {
         clock.set(NOON);
         ticker.setRng(() -> 0.5); // gürültüsüz, hareket yok, pencere/kapı kapalı kalır
+        ticker.reset(); // önceki testten kalan açık dakika özetlerini temizle
         ticker.updateSettings(new SimulationSettings(1, false));
         unsubscribe = bus.subscribe(e -> {
             if (e instanceof SensorUpdatedEvent s) published.add(s);
@@ -79,11 +80,15 @@ class SimulationTickerTest extends IntegrationTest {
 
     @Test
     void tickUpdatesSensorsAndPublishesOnlyChanges() throws Exception {
+        ticker.runTick(); // ısınma: önceki testlerden kalan değerler otursun
+        clock.set(NOON.plus(Duration.ofHours(3))); // 15:00 → dış sıcaklık 18 °C (eşiği aşan değişim)
+        published.clear();
+
         ticker.runTick();
 
         List<String> names = published.stream().map(e -> e.sensor().name()).toList();
         assertThat(names).contains("Dış Sıcaklık").doesNotContain("Toplam Güç", "Salon Hareket", "Salon Sıcaklığı");
-        assertThat(sensorValue("Dış Sıcaklık")).isBetween(16.0, 16.5);
+        assertThat(sensorValue("Dış Sıcaklık")).isBetween(17.9, 18.1);
         assertThat(liveValue("Dış Sıcaklık")).isEqualTo(sensorValue("Dış Sıcaklık"));
         assertThat(sensorValue("Toplam Güç")).isEqualTo(80.0);
     }
@@ -115,20 +120,24 @@ class SimulationTickerTest extends IntegrationTest {
 
         assertThat(clock.now()).isEqualTo(NOON);
         assertThat(published).isEmpty();
-        assertThat(commands.execute(deviceId("Banyo Lambası"),
-                new CommandRequest("SET_POWER", JsonNodeFactory.instance.booleanNode(true)), adminId())
+        long lamp = deviceId("Banyo Lambası");
+        assertThat(commands.execute(lamp, new CommandRequest("SET_POWER", JsonNodeFactory.instance.booleanNode(true)), adminId())
                 .state().get("on").asBoolean()).isTrue();
+        commands.execute(lamp, new CommandRequest("SET_POWER", JsonNodeFactory.instance.booleanNode(false)), adminId());
     }
 
     @Test
     void minuteRolloverWritesReadings() throws Exception {
-        long before = jdbc.sql("select count(*) from sensor_readings").query(Long.class).single();
+        // Diğer testlerin yazdığı dakikalarla çakışmasın diye ayrı bir güne geç.
+        Instant start = NOON.plus(Duration.ofDays(3));
+        clock.set(start);
         ticker.updateSettings(new SimulationSettings(60, false)); // tick başına 5 simüle dakika
         ticker.runTick();
         ticker.runTick();
 
-        long after = jdbc.sql("select count(*) from sensor_readings").query(Long.class).single();
-        assertThat(after - before).isEqualTo(16);
+        long rows = jdbc.sql("select count(*) from sensor_readings where bucket = :b")
+                .param("b", java.sql.Timestamp.from(start.plus(Duration.ofMinutes(5)))).query(Long.class).single();
+        assertThat(rows).isEqualTo(16);
     }
 
     @Test
