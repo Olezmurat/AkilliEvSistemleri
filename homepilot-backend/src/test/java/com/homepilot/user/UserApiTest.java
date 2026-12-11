@@ -232,7 +232,10 @@ class UserApiTest extends ApiTest {
             start.countDown();
             List<Integer> statuses = new ArrayList<>();
             for (var f : results) statuses.add(f.get());
-            assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+            // Biri kazanır. Diğeri ya kilitte bekleyip 409 alır ya da (kaybeden zaten düşürülmüşse)
+            // oturum tazelemesiyle artık üye olduğu için 403 alır; ikisi de doğru bir rettir.
+            assertThat(statuses).containsOnlyOnce(200);
+            assertThat(statuses).anyMatch(s -> s == 409 || s == 403);
         }
         long owners =
                 jdbc.sql("select count(*) from users where role = 'OWNER' and enabled")
