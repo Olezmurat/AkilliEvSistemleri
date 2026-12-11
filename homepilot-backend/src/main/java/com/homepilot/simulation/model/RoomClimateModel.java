@@ -1,8 +1,8 @@
 package com.homepilot.simulation.model;
 
 /**
- * Oda sıcaklığı ve nemi. Sıcaklık, dış ortama ısı kaybı (zaman sabiti 180 dk, pencere açıkken 4 kat hızlı)
- * ile klimanın hedefe çekmesinin (zaman sabiti 20 dk) birleşimidir. Adım için kesin üstel çözüm kullanılır;
+ * Oda sıcaklığı ve nemi. Klima çalışırken oda hedefe yaklaşır (zaman sabiti 20 dk); çalışmazken dış ortama ısı
+ * kaybeder (zaman sabiti 180 dk, pencere açıkken 4 kat hızlı). Adım için kesin üstel çözüm kullanılır;
  * böylece 60× gibi büyük zaman adımlarında bile değer hedefi aşmaz ve salınmaz.
  */
 public final class RoomClimateModel {
@@ -39,15 +39,16 @@ public final class RoomClimateModel {
 
     public static double nextTemperature(double t, double outdoor, ThermostatSetting thermostat, boolean windowOpen,
                                          double dtMinutes, Rng rng) {
-        double loss = (windowOpen ? WINDOW_FACTOR : 1) / LOSS_TAU_MIN;
-        double hvac = isHvacActive(t, thermostat) ? 1 / HVAC_TAU_MIN : 0;
-        double target = hvac > 0 ? thermostat.target() : outdoor;
-        // dT/dt = loss·(dış − T) + hvac·(hedef − T)  →  denge noktası ve üstel yaklaşım
-        double equilibrium = (loss * outdoor + hvac * target) / (loss + hvac);
-        double next = equilibrium + (t - equilibrium) * Math.exp(-(loss + hvac) * dtMinutes);
-        if (hvac > 0) {
-            // Klima hedefe ulaşınca durur; adım içinde hedefin ötesine geçmesin.
-            next = t < thermostat.target() ? Math.min(next, thermostat.target()) : Math.max(next, thermostat.target());
+        double next;
+        if (isHvacActive(t, thermostat)) {
+            // Klima ısı kaybını karşılayacak güçtedir: oda hedefe üstel yaklaşır ve hedefte durur.
+            double target = thermostat.target();
+            next = target + (t - target) * Math.exp(-dtMinutes / HVAC_TAU_MIN);
+            next = t < target ? Math.min(next, target) : Math.max(next, target);
+        } else {
+            // dT/dt = (dış − T) / τ  →  kesin üstel çözüm (büyük adımda da kararlı)
+            double loss = (windowOpen ? WINDOW_FACTOR : 1) / LOSS_TAU_MIN;
+            next = outdoor + (t - outdoor) * Math.exp(-loss * dtMinutes);
         }
         return clamp(next + rng.noise(TEMP_NOISE), MIN_TEMP, MAX_TEMP);
     }

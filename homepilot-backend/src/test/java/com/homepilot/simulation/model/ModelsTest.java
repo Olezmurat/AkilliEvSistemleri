@@ -50,6 +50,13 @@ class ModelsTest {
     }
 
     @Test
+    void heatingReachesTargetDespiteHeatLoss() {
+        // Dışarısı 16 °C iken 26 °C hedef: ısı kaybı klimayı hedefin altında bir dengede tutmamalı.
+        double t = RoomClimateModel.nextTemperature(25, 16, new ThermostatSetting("HEAT", 26), false, 200, MID);
+        assertThat(t).isCloseTo(26, within(0.001));
+    }
+
+    @Test
     void coolIgnoredWhenBelowTarget() {
         ThermostatSetting cool = new ThermostatSetting("COOL", 24);
         assertThat(RoomClimateModel.isHvacActive(20, cool)).isFalse();

@@ -40,9 +40,9 @@ class SimulationTickerTest extends IntegrationTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        clock.set(NOON);
         ticker.setRng(() -> 0.5); // gürültüsüz, hareket yok, pencere/kapı kapalı kalır
         ticker.reset(); // önceki testten kalan açık dakika özetlerini temizle
+        clock.set(NOON); // reset kayıtlı saati yükler; testler bilinen saatten başlar
         ticker.updateSettings(new SimulationSettings(1, false));
         unsubscribe = bus.subscribe(e -> {
             if (e instanceof SensorUpdatedEvent s) published.add(s);
@@ -115,7 +115,7 @@ class SimulationTickerTest extends IntegrationTest {
             ticker.runTick();
         }
 
-        assertThat(sensorValue("Salon Sıcaklığı")).isGreaterThan(24.0).isLessThanOrEqualTo(26.0);
+        assertThat(sensorValue("Salon Sıcaklığı")).isGreaterThan(25.9).isLessThanOrEqualTo(26.0); // hedefe ulaşır
         assertThat(published).anySatisfy(e -> {
             assertThat(e.sensor().name()).isEqualTo("Toplam Güç");
             assertThat(e.sensor().value()).isGreaterThanOrEqualTo(1280.0);
@@ -149,6 +149,38 @@ class SimulationTickerTest extends IntegrationTest {
         long rows = jdbc.sql("select count(*) from sensor_readings where bucket = :b")
                 .param("b", java.sql.Timestamp.from(start.plus(Duration.ofMinutes(5)))).query(Long.class).single();
         assertThat(rows).isEqualTo(16);
+    }
+
+    @Test
+    void highSpeedTickWritesEveryMinute() throws Exception {
+        Instant start = NOON.plus(Duration.ofDays(5));
+        clock.set(start);
+        ticker.updateSettings(new SimulationSettings(60, false)); // tick = 5 simüle dakika
+        ticker.runTick();
+        ticker.runTick();
+        ticker.runTick();
+
+        long power = jdbc.sql("select id from sensors where type = 'ENERGY'").query(Long.class).single();
+        long rows = jdbc.sql("select count(*) from sensor_readings where sensor_id = :s and bucket >= :a and bucket < :b")
+                .param("s", power)
+                .param("a", java.sql.Timestamp.from(start))
+                .param("b", java.sql.Timestamp.from(start.plus(Duration.ofMinutes(15))))
+                .query(Long.class).single();
+        assertThat(rows).isEqualTo(14); // 15 simüle dakikanın son dakikası hariç hepsi; her dakika bir satır
+    }
+
+    @Test
+    void resetRestoresPersistedSimulatedTime() throws Exception {
+        Instant later = NOON.plus(Duration.ofDays(20));
+        clock.set(later);
+        ticker.updateSettings(new SimulationSettings(60, false));
+        ticker.runTick();
+        ticker.runTick(); // dakika geçişi saati kaydeder
+
+        clock.set(NOON); // yeniden başlatma: saat gerçek zamana döner
+        ticker.reset();
+
+        assertThat(clock.now()).isAfterOrEqualTo(later.plus(Duration.ofMinutes(5)));
     }
 
     @Test

@@ -95,6 +95,7 @@ public class SimulationTicker {
     public void reset() throws Exception {
         onEngine(() -> {
             settings = settingsRepository.load();
+            restoreClock();
             bathroomIds = rooms.findAllOrdered().stream()
                     .filter(r -> r.name().equals("Banyo"))
                     .map(RoomRepository.Room::id)
@@ -106,6 +107,22 @@ public class SimulationTicker {
         });
     }
 
+    /**
+     * Simüle saati kaldığı yerden sürdürür: kayıtlı saat ile sensörlerin son damgasının büyüğü.
+     * Saat asla geriye alınmaz; aksi halde aynı dakikalar yeniden yazılır ve istemciler yeni değerleri eski sanır.
+     */
+    private void restoreClock() {
+        Instant restored = settingsRepository.loadSimTime().orElse(Instant.MIN);
+        for (Sensor s : home.sensors()) {
+            if (s.updatedAt().isAfter(restored)) {
+                restored = s.updatedAt();
+            }
+        }
+        if (restored.isAfter(clock.now())) {
+            clock.set(restored);
+        }
+    }
+
     public SimulationStatus status() {
         SimulationSettings s = settings;
         return new SimulationStatus(clock.now(), s.speed(), s.paused());
@@ -114,6 +131,7 @@ public class SimulationTicker {
     public SimulationStatus updateSettings(SimulationSettings newSettings) throws Exception {
         return onEngine(() -> {
             settingsRepository.save(newSettings);
+            settingsRepository.saveSimTime(clock.now());
             settings = newSettings;
             SimulationStatus status = status();
             bus.publish(new SimulationUpdatedEvent(status));
@@ -200,7 +218,9 @@ public class SimulationTicker {
         for (Sensor sensor : all) {
             double value = next.get(sensor.id());
             trueValues.put(sensor.id(), value);
-            completed.addAll(aggregator.record(sensor.id(), value, now));
+            for (Instant t : sampleTimes(now, dt)) {
+                completed.addAll(aggregator.record(sensor.id(), value, t));
+            }
             double published = round(sensor.type(), value);
             if (Math.abs(published - sensor.value()) >= sensor.type().changeThreshold() - 1e-9) {
                 changed.add(sensor.withValue(published, now));
@@ -208,6 +228,9 @@ public class SimulationTicker {
         }
         sensors.updateValues(changed);
         readings.upsert(completed);
+        if (!completed.isEmpty()) {
+            settingsRepository.saveSimTime(now);
+        }
         for (Sensor sensor : changed) {
             home.putSensor(sensor);
             bus.publish(new SensorUpdatedEvent(SensorDto.from(sensor)));
@@ -221,11 +244,28 @@ public class SimulationTicker {
         try {
             onEngine(() -> {
                 readings.upsert(aggregator.drain());
+                settingsRepository.saveSimTime(clock.now());
                 return null;
             });
         } catch (Exception e) {
             log.warn("Kapanışta yarım dakika özetleri yazılamadı: {}", e.toString());
         }
+    }
+
+    /**
+     * Adımın kapsadığı her simüle dakika için bir örnek zamanı (eskiden yeniye). Böylece yüksek hızda da
+     * her dakikanın bir özeti olur ve enerji (Σ dakikalık W) doğru hesaplanır.
+     */
+    static List<Instant> sampleTimes(Instant now, Duration dt) {
+        long minutes = dt.toMinutes();
+        if (minutes <= 1) {
+            return List.of(now);
+        }
+        List<Instant> times = new ArrayList<>();
+        for (long k = minutes - 1; k >= 0; k--) {
+            times.add(now.minus(Duration.ofMinutes(k)));
+        }
+        return times;
     }
 
     private static List<Sensor> of(List<Sensor> all, SensorType type) {
