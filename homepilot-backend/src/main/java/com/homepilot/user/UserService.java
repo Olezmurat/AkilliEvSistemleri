@@ -4,7 +4,6 @@ import com.homepilot.common.ApiException.BadRequestException;
 import com.homepilot.common.ApiException.ConflictException;
 import com.homepilot.common.ApiException.NotFoundException;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,8 +25,6 @@ public class UserService {
     static final String LAST_OWNER_MSG =
             "Son ev sahibi silinemez, kapatılamaz veya yetkisi düşürülemez";
 
-    private static final Pattern USERNAME = Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
-
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final ApplicationEventPublisher publisher;
@@ -45,18 +42,10 @@ public class UserService {
 
     @Transactional
     public UserDto create(UserRequests.Create req) {
-        if (req.username() == null || !USERNAME.matcher(req.username()).matches()) {
-            throw new BadRequestException(USERNAME_MSG);
-        }
-        String displayName = displayName(req.displayName());
         String hash = hash(req.password());
-        if (hash == null) {
-            throw new BadRequestException(PASSWORD_MSG);
-        }
-        Role role = role(req.role());
         long id;
         try {
-            id = users.insert(req.username(), hash, displayName, role);
+            id = users.insert(req.username(), hash, req.displayName().strip(), req.role());
         } catch (DuplicateKeyException e) {
             throw new ConflictException(DUPLICATE_MSG);
         }
@@ -65,13 +54,10 @@ public class UserService {
 
     @Transactional
     public UserDto update(long id, UserRequests.Update req) {
-        String displayName = displayName(req.displayName());
-        Role role = role(req.role());
+        String displayName = req.displayName().strip();
+        Role role = req.role();
         String hash =
                 req.password() == null || req.password().isEmpty() ? null : hash(req.password());
-        if (req.password() != null && !req.password().isEmpty() && hash == null) {
-            throw new BadRequestException(PASSWORD_MSG);
-        }
         boolean staysOwner = role == Role.OWNER && req.enabled();
         guardLastOwner(id, staysOwner);
         if (!users.update(id, displayName, role, req.enabled(), hash)) {
@@ -105,25 +91,7 @@ public class UserService {
     }
 
     private UserDto find(long id) {
-        return users.findAll().stream()
-                .filter(u -> u.id() == id)
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException(NOT_FOUND_MSG));
-    }
-
-    private static String displayName(String raw) {
-        String name = raw == null ? "" : raw.strip();
-        if (name.isEmpty() || name.length() > 100) {
-            throw new BadRequestException(DISPLAY_NAME_MSG);
-        }
-        return name;
-    }
-
-    private static Role role(Role role) {
-        if (role == null) {
-            throw new BadRequestException("Rol seçilmeli");
-        }
-        return role;
+        return users.findDtoById(id).orElseThrow(() -> new NotFoundException(NOT_FOUND_MSG));
     }
 
     /** Geçerli şifrenin özetini, geçersizse null döner. */

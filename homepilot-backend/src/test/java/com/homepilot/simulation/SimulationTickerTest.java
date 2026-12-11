@@ -43,7 +43,7 @@ class SimulationTickerTest extends IntegrationTest {
         ticker.setRng(() -> 0.5); // gürültüsüz, hareket yok, pencere/kapı kapalı kalır
         ticker.reset(); // önceki testten kalan açık dakika özetlerini temizle
         clock.set(NOON); // reset kayıtlı saati yükler; testler bilinen saatten başlar
-        ticker.updateSettings(new SimulationSettings(1, false));
+        ticker.updateSettings(TestSettings.settings(1, false));
         unsubscribe =
                 bus.subscribe(e -> {
                     if (e instanceof SensorUpdatedEvent s) published.add(s);
@@ -55,7 +55,7 @@ class SimulationTickerTest extends IntegrationTest {
     void tearDown() throws Exception {
         unsubscribe.run();
         ticker.setRng(com.homepilot.simulation.model.Rng.system());
-        ticker.updateSettings(new SimulationSettings(1, false));
+        ticker.updateSettings(TestSettings.settings(1, false));
     }
 
     double sensorValue(String name) {
@@ -86,7 +86,7 @@ class SimulationTickerTest extends IntegrationTest {
 
     @Test
     void tickAdvancesClockBySpeed() throws Exception {
-        ticker.updateSettings(new SimulationSettings(10, false));
+        ticker.updateSettings(TestSettings.settings(10, false));
         ticker.runTick();
         assertThat(clock.now()).isEqualTo(NOON.plus(Duration.ofSeconds(50)));
         assertThat(ticker.status().speed()).isEqualTo(10);
@@ -131,7 +131,7 @@ class SimulationTickerTest extends IntegrationTest {
                 klima,
                 new CommandRequest("SET_TARGET_TEMP", JsonNodeFactory.instance.numberNode(26.0)),
                 adminId());
-        ticker.updateSettings(new SimulationSettings(60, false));
+        ticker.updateSettings(TestSettings.settings(60, false));
 
         for (int i = 0; i < 20; i++) {
             ticker.runTick();
@@ -154,7 +154,7 @@ class SimulationTickerTest extends IntegrationTest {
 
     @Test
     void pausedTickChangesNothingButCommandsWork() throws Exception {
-        ticker.updateSettings(new SimulationSettings(1, true));
+        ticker.updateSettings(TestSettings.settings(1, true));
         ticker.runTick();
 
         assertThat(clock.now()).isEqualTo(NOON);
@@ -182,7 +182,7 @@ class SimulationTickerTest extends IntegrationTest {
         // Diğer testlerin yazdığı dakikalarla çakışmasın diye ayrı bir güne geç.
         Instant start = NOON.plus(Duration.ofDays(3));
         clock.set(start);
-        ticker.updateSettings(new SimulationSettings(60, false)); // tick başına 5 simüle dakika
+        ticker.updateSettings(TestSettings.settings(60, false)); // tick başına 5 simüle dakika
         ticker.runTick();
         ticker.runTick();
 
@@ -198,7 +198,7 @@ class SimulationTickerTest extends IntegrationTest {
     void highSpeedTickWritesEveryMinute() throws Exception {
         Instant start = NOON.plus(Duration.ofDays(5));
         clock.set(start);
-        ticker.updateSettings(new SimulationSettings(60, false)); // tick = 5 simüle dakika
+        ticker.updateSettings(TestSettings.settings(60, false)); // tick = 5 simüle dakika
         ticker.runTick();
         ticker.runTick();
         ticker.runTick();
@@ -222,7 +222,7 @@ class SimulationTickerTest extends IntegrationTest {
     void resetRestoresPersistedSimulatedTime() throws Exception {
         Instant later = NOON.plus(Duration.ofDays(20));
         clock.set(later);
-        ticker.updateSettings(new SimulationSettings(60, false));
+        ticker.updateSettings(TestSettings.settings(60, false));
         ticker.runTick();
         ticker.runTick(); // dakika geçişi saati kaydeder
 

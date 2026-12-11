@@ -16,6 +16,7 @@ import com.homepilot.simulation.ReadingAggregator.Reading;
 import com.homepilot.simulation.model.EnergyModel;
 import com.homepilot.simulation.model.OccupancyModel;
 import com.homepilot.simulation.model.OutdoorModel;
+import com.homepilot.simulation.model.OutdoorProfile;
 import com.homepilot.simulation.model.Rng;
 import com.homepilot.simulation.model.RoomClimateModel;
 import com.homepilot.simulation.model.RoomClimateModel.ThermostatSetting;
@@ -74,7 +75,8 @@ public class SimulationTicker {
     private final Map<Long, Double> trueValues = new HashMap<>();
 
     private Set<Long> bathroomIds = Set.of();
-    private volatile SimulationSettings settings = new SimulationSettings(1, false);
+    private volatile SimulationSettings settings =
+            new SimulationSettings(1, false, OutdoorProfile.BAHAR);
     private volatile Rng rng = Rng.system();
     private final Timer tickTimer;
 
@@ -198,7 +200,7 @@ public class SimulationTicker {
         List<Sensor> all = home.sensors();
         Map<Long, Double> next = new HashMap<>();
 
-        double outdoor = OutdoorModel.temperature(local, settings.outdoorProfile());
+        double outdoor = OutdoorModel.temperature(local, s.outdoorProfile());
         Map<Long, Boolean> windowOpenByRoom = new HashMap<>();
 
         // 1) Kapı ve pencereler (sıcaklık modeli pencere durumuna bağlı olduğu için önce)

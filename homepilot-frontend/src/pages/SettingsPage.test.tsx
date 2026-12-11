@@ -160,4 +160,23 @@ describe('SettingsPage', () => {
       }),
     )
   })
+
+  it('ownEditRefreshesSignedInUser', async () => {
+    let name = 'Ev Sahibi'
+    setup(OWNER, {
+      'GET /auth/me': () => jsonResponse(200, { ...OWNER, displayName: name }),
+      'PUT /users/1': (init) => {
+        name = (JSON.parse(String(init?.body)) as { displayName: string }).displayName
+        return jsonResponse(200, { ...users[0], displayName: name })
+      },
+    })
+    const row = (await screen.findByText('@admin')).closest('li')!
+    await userEvent.click(within(row).getByRole('button', { name: 'Düzenle' }))
+    const form = screen.getByRole('form', { name: 'Kullanıcıyı düzenle' })
+    const input = within(form).getByLabelText('Görünen ad')
+    await userEvent.clear(input)
+    await userEvent.type(input, 'Yeni Ad')
+    await userEvent.click(within(form).getByRole('button', { name: 'Kaydet' }))
+    expect(await screen.findByRole('banner')).toHaveTextContent('Yeni Ad')
+  })
 })
