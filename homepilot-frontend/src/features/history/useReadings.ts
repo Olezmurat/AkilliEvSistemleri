@@ -3,7 +3,7 @@ import { api } from '../../api/client'
 import type { SimulationStatus } from '../../api/types'
 import { SIMULATION_KEY } from '../sensors/useSimulation'
 
-export type ReadingRange = '24h' | '7d'
+export type ReadingRange = '1h' | '24h' | '7d'
 
 export interface ReadingPoint {
   bucket: string
@@ -12,7 +12,11 @@ export interface ReadingPoint {
   max: number
 }
 
-const RANGE_MS: Record<ReadingRange, number> = { '24h': 24 * 3600_000, '7d': 7 * 24 * 3600_000 }
+const RANGE_MS: Record<ReadingRange, number> = {
+  '1h': 3600_000,
+  '24h': 24 * 3600_000,
+  '7d': 7 * 24 * 3600_000,
+}
 
 /** Aralık simüle saate göre hesaplanır (gerçek saat değil): sensör verileri simüle zamanla damgalanır. */
 export function useReadings(sensorId: number | undefined, range: ReadingRange) {

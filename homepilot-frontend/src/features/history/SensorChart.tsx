@@ -27,7 +27,7 @@ export function SensorChart({
   range: ReadingRange
 }) {
   const data: Row[] = points.map((p) => ({ ...p, band: [p.min, p.max] }))
-  const tick = range === '24h' ? formatTime : formatDayTime
+  const tick = range === '7d' ? formatDayTime : formatTime
   const value = (v: number) => `${formatNumber(v, 1)} ${unit}`.trim()
 
   return (
