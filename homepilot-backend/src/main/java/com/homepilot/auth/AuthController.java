@@ -29,7 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
-    public record LoginRequest(@NotBlank @Size(max = 50) String username, @NotBlank @Size(max = 200) String password) {}
+    public record LoginRequest(
+            @NotBlank @Size(max = 50) String username,
+            @NotBlank @Size(max = 200) String password) {}
 
     public record MeResponse(long id, String username, String displayName, String role) {
         static MeResponse of(User u) {
@@ -42,8 +44,11 @@ public class AuthController {
     private final CsrfTokenRepository csrfRepository;
     private final LoginAttemptLimiter limiter;
 
-    public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository contextRepository,
-                          CsrfTokenRepository csrfRepository, LoginAttemptLimiter limiter) {
+    public AuthController(
+            AuthenticationManager authenticationManager,
+            SecurityContextRepository contextRepository,
+            CsrfTokenRepository csrfRepository,
+            LoginAttemptLimiter limiter) {
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
         this.csrfRepository = csrfRepository;
@@ -51,21 +56,28 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public MeResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request, HttpServletResponse response) {
+    public MeResponse login(
+            @Valid @RequestBody LoginRequest req,
+            HttpServletRequest request,
+            HttpServletResponse response) {
         if (limiter.isBlocked(req.username())) {
-            throw new TooManyRequestsException("Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.");
+            throw new TooManyRequestsException(
+                    "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.");
         }
         Authentication auth;
         try {
-            auth = authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(req.username(), req.password()));
+            auth =
+                    authenticationManager.authenticate(
+                            UsernamePasswordAuthenticationToken.unauthenticated(
+                                    req.username(), req.password()));
         } catch (AuthenticationException e) {
             limiter.recordFailure(req.username());
             throw new UnauthorizedException("Kullanıcı adı veya şifre hatalı");
         }
         limiter.reset(req.username());
 
-        // Oturum sabitleme (session fixation) ve CSRF token sabitlemesine karşı: oturum kimliğini ve token'ı yenile.
+        // Oturum sabitleme (session fixation) ve CSRF token sabitlemesine karşı: oturum kimliğini
+        // ve token'ı yenile.
         if (request.getSession(false) != null) {
             request.changeSessionId();
         }

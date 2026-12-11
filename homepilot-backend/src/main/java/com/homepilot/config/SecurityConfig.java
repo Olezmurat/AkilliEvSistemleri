@@ -20,6 +20,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
@@ -31,45 +32,80 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contextRepository,
-                                            CsrfTokenRepository csrfRepository) throws Exception {
+    SecurityFilterChain securityFilterChain(
+            HttpSecurity http,
+            SecurityContextRepository contextRepository,
+            CsrfTokenRepository csrfRepository,
+            UserRepository users)
+            throws Exception {
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
         csrfHandler.setCsrfRequestAttributeName(null); // token her istekte yüklensin (SPA çerezi)
 
-        http
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
-                        .requestMatchers("/api/**", "/actuator/**").authenticated()
-                        .anyRequest().permitAll())
-                .csrf(csrf -> csrf.csrfTokenRepository(csrfRepository).csrfTokenRequestHandler(csrfHandler))
+        http.authorizeHttpRequests(auth ->
+                        auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
+                                .permitAll()
+                                .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf")
+                                .permitAll()
+                                .requestMatchers("/actuator/health")
+                                .permitAll()
+                                .requestMatchers("/actuator/**")
+                                .hasRole("OWNER")
+                                .requestMatchers("/api/**")
+                                .authenticated()
+                                .anyRequest()
+                                .permitAll())
+                .csrf(csrf ->
+                        csrf.csrfTokenRepository(csrfRepository)
+                                .csrfTokenRequestHandler(csrfHandler))
                 .securityContext(ctx -> ctx.securityContextRepository(contextRepository))
+                .addFilterAfter(
+                        new SessionUserRefreshFilter(users, contextRepository),
+                        SecurityContextHolderFilter.class)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
                 .requestCache(c -> c.disable())
-                .logout(l -> l
-                        .logoutUrl("/api/v1/auth/logout")
-                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
-                .exceptionHandling(e -> e
-                        .authenticationEntryPoint((req, res, ex) -> writeProblem(res, HttpStatus.UNAUTHORIZED, "Giriş yapmanız gerekiyor"))
-                        .accessDeniedHandler((req, res, ex) -> writeProblem(res, HttpStatus.FORBIDDEN, "Bu işlem için yetkiniz yok")))
-                .headers(h -> h
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                                        + "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
-                        .referrerPolicy(r -> r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
+                .logout(l ->
+                        l.logoutUrl("/api/v1/auth/logout")
+                                .logoutSuccessHandler(
+                                        new HttpStatusReturningLogoutSuccessHandler(
+                                                HttpStatus.NO_CONTENT)))
+                .exceptionHandling(e ->
+                        e.authenticationEntryPoint((req, res, ex) ->
+                                        writeProblem(
+                                                res,
+                                                HttpStatus.UNAUTHORIZED,
+                                                "Giriş yapmanız gerekiyor"))
+                                .accessDeniedHandler((req, res, ex) ->
+                                        writeProblem(
+                                                res,
+                                                HttpStatus.FORBIDDEN,
+                                                "Bu işlem için yetkiniz yok")))
+                .headers(h ->
+                        h.contentSecurityPolicy(csp ->
+                                        csp.policyDirectives(
+                                                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                                                        + "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
+                                .referrerPolicy(r ->
+                                        r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
         return http.build();
     }
 
-    private static void writeProblem(jakarta.servlet.http.HttpServletResponse res, HttpStatus status, String detail)
+    private static void writeProblem(
+            jakarta.servlet.http.HttpServletResponse res, HttpStatus status, String detail)
             throws IOException {
         res.setStatus(status.value());
         res.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         res.setCharacterEncoding("UTF-8");
-        res.getWriter().write("{\"type\":\"about:blank\",\"title\":\"" + status.getReasonPhrase()
-                + "\",\"status\":" + status.value() + ",\"detail\":\"" + detail + "\"}");
+        res.getWriter()
+                .write(
+                        "{\"type\":\"about:blank\",\"title\":\""
+                                + status.getReasonPhrase()
+                                + "\",\"status\":"
+                                + status.value()
+                                + ",\"detail\":\""
+                                + detail
+                                + "\"}");
     }
 
     @Bean
@@ -91,12 +127,14 @@ public class SecurityConfig {
 
     @Bean
     UserDetailsService userDetailsService(UserRepository users) {
-        return username -> users.findByUsername(username)
-                .orElseThrow(() -> new UsernameNotFoundException("Kullanıcı bulunamadı"));
+        return username ->
+                users.findByUsername(username)
+                        .orElseThrow(() -> new UsernameNotFoundException("Kullanıcı bulunamadı"));
     }
 
     @Bean
-    AuthenticationManager authenticationManager(UserDetailsService userDetailsService, PasswordEncoder encoder) {
+    AuthenticationManager authenticationManager(
+            UserDetailsService userDetailsService, PasswordEncoder encoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(encoder);
         return new ProviderManager(provider);

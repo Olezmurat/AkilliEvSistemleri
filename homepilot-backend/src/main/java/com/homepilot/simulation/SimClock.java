@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SimClock {
 
-    private final AtomicReference<Instant> now = new AtomicReference<>(Instant.now().truncatedTo(ChronoUnit.SECONDS));
+    private final AtomicReference<Instant> now =
+            new AtomicReference<>(Instant.now().truncatedTo(ChronoUnit.SECONDS));
 
     public Instant now() {
         return now.get();

@@ -18,15 +18,17 @@ public class SensorRepository {
     }
 
     public List<Sensor> findAll() {
-        return jdbc.sql("select id, room_id, name, type, unit, last_value, updated_at from sensors order by id")
-                .query((rs, n) -> new Sensor(
-                        rs.getLong("id"),
-                        rs.getObject("room_id", Long.class),
-                        rs.getString("name"),
-                        SensorType.valueOf(rs.getString("type")),
-                        rs.getString("unit"),
-                        rs.getDouble("last_value"),
-                        rs.getTimestamp("updated_at").toInstant()))
+        return jdbc.sql(
+                        "select id, room_id, name, type, unit, last_value, updated_at from sensors order by id")
+                .query((rs, n) ->
+                        new Sensor(
+                                rs.getLong("id"),
+                                rs.getObject("room_id", Long.class),
+                                rs.getString("name"),
+                                SensorType.valueOf(rs.getString("type")),
+                                rs.getString("unit"),
+                                rs.getDouble("last_value"),
+                                rs.getTimestamp("updated_at").toInstant()))
                 .list();
     }
 
@@ -35,7 +37,10 @@ public class SensorRepository {
         if (sensors.isEmpty()) {
             return;
         }
-        template.batchUpdate("update sensors set last_value = ?, updated_at = ? where id = ?", sensors, sensors.size(),
+        template.batchUpdate(
+                "update sensors set last_value = ?, updated_at = ? where id = ?",
+                sensors,
+                sensors.size(),
                 (ps, s) -> {
                     ps.setDouble(1, s.value());
                     ps.setTimestamp(2, Timestamp.from(s.updatedAt()));

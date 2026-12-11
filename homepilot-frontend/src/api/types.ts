@@ -58,10 +58,39 @@ export interface Sensor {
   updatedAt: string
 }
 
+export type OutdoorProfile = 'KIS' | 'BAHAR' | 'YAZ' | 'SONBAHAR'
+
 export interface SimulationStatus {
   simTime: string
   speed: number
   paused: boolean
+  outdoorProfile: OutdoorProfile
+}
+
+export type SimulationSettings = Pick<SimulationStatus, 'speed' | 'paused' | 'outdoorProfile'>
+
+export interface User {
+  id: number
+  username: string
+  displayName: string
+  role: Role
+  enabled: boolean
+  createdAt: string
+}
+
+export interface UserCreate {
+  username: string
+  displayName: string
+  password: string
+  role: Role
+}
+
+/** password null: değişmez */
+export interface UserUpdate {
+  displayName: string
+  role: Role
+  enabled: boolean
+  password: string | null
 }
 
 export interface Room {
@@ -144,4 +173,24 @@ export interface Rule extends RuleInput {
   id: number
   /** simüle zaman */
   lastFiredAt: string | null
+}
+
+export type ActorType = 'USER' | 'AUTOMATION' | 'SCENE' | 'SIMULATION'
+
+export interface EventDto {
+  id: number
+  deviceId: number
+  deviceName: string
+  roomName: string
+  actorType: ActorType
+  actorId: number | null
+  actorName: string | null
+  action: string
+  payload: unknown
+  createdAt: string
+}
+
+export interface EventPage {
+  items: EventDto[]
+  nextBefore: number | null
 }

@@ -12,8 +12,10 @@ class SpaForwardingTest extends ApiTest {
 
     @Test
     void clientRoutesForwardToIndexHtml() throws Exception {
-        mvc.perform(get("/login").accept(MediaType.TEXT_HTML)).andExpect(forwardedUrl("/index.html"));
-        mvc.perform(get("/oda/1").accept(MediaType.TEXT_HTML)).andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/login").accept(MediaType.TEXT_HTML))
+                .andExpect(forwardedUrl("/index.html"));
+        mvc.perform(get("/oda/1").accept(MediaType.TEXT_HTML))
+                .andExpect(forwardedUrl("/index.html"));
     }
 
     @Test
@@ -28,7 +30,8 @@ class SpaForwardingTest extends ApiTest {
 
     @Test
     void staticFilesAreNotForwarded() throws Exception {
-        mvc.perform(get("/assets/index-abc.js").accept(MediaType.ALL)).andExpect(forwardedUrl(null));
+        mvc.perform(get("/assets/index-abc.js").accept(MediaType.ALL))
+                .andExpect(forwardedUrl(null));
         mvc.perform(get("/favicon.svg").accept(MediaType.TEXT_HTML)).andExpect(forwardedUrl(null));
     }
 }

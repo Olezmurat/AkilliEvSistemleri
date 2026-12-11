@@ -11,6 +11,7 @@ import { DashboardPage } from './pages/DashboardPage'
 // Grafik kütüphanesi büyük: yalnızca grafik sayfası açılınca indirilir.
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const AutomationsPage = lazy(() => import('./pages/AutomationsPage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
 /** Oturum açılmış tüm sayfalar: canlı akış sayfa geçişlerinde kopmadan tek bağlantı olarak kalır. */
 function SignedInLayout() {
@@ -37,6 +38,14 @@ export function AppRoutes({ home = <DashboardPage /> }: { home?: ReactNode }) {
           element={
             <Suspense fallback={loading}>
               <HistoryPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/ayarlar"
+          element={
+            <Suspense fallback={loading}>
+              <SettingsPage />
             </Suspense>
           }
         />

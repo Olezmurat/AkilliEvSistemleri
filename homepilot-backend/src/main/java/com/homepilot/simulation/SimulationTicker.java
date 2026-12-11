@@ -16,9 +16,11 @@ import com.homepilot.simulation.ReadingAggregator.Reading;
 import com.homepilot.simulation.model.EnergyModel;
 import com.homepilot.simulation.model.OccupancyModel;
 import com.homepilot.simulation.model.OutdoorModel;
+import com.homepilot.simulation.model.Rng;
 import com.homepilot.simulation.model.RoomClimateModel;
 import com.homepilot.simulation.model.RoomClimateModel.ThermostatSetting;
-import com.homepilot.simulation.model.Rng;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -43,7 +45,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Her 5 saniyede bir evi simüle eder: zamanı ilerletir, fizik modellerini uygular, eşiği aşan
- * sensör değişikliklerini kaydedip yayınlar ve dakikalık özetleri yazar. Tüm işler motor iş parçacığında çalışır.
+ * sensör değişikliklerini kaydedip yayınlar ve dakikalık özetleri yazar. Tüm işler motor iş
+ * parçacığında çalışır.
  */
 @Component
 public class SimulationTicker {
@@ -63,16 +66,33 @@ public class SimulationTicker {
     private final long tickMs;
 
     private final ReadingAggregator aggregator = new ReadingAggregator();
-    /** Modelin gerçek (yuvarlanmamış) değerleri; yayınlanan değerler bunların eşik üstü değişimleridir. */
+
+    /**
+     * Modelin gerçek (yuvarlanmamış) değerleri; yayınlanan değerler bunların eşik üstü
+     * değişimleridir.
+     */
     private final Map<Long, Double> trueValues = new HashMap<>();
+
     private Set<Long> bathroomIds = Set.of();
     private volatile SimulationSettings settings = new SimulationSettings(1, false);
     private volatile Rng rng = Rng.system();
+    private final Timer tickTimer;
 
-    public SimulationTicker(SimulationEngine engine, HomeState home, SimClock clock,
-                            SimulationSettingsRepository settingsRepository, SensorRepository sensors,
-                            SensorReadingRepository readings, RoomRepository rooms, EventBus bus,
-                            @Value("${homepilot.simulation.tick-ms:5000}") long tickMs) {
+    public SimulationTicker(
+            SimulationEngine engine,
+            HomeState home,
+            SimClock clock,
+            SimulationSettingsRepository settingsRepository,
+            SensorRepository sensors,
+            SensorReadingRepository readings,
+            RoomRepository rooms,
+            EventBus bus,
+            @Value("${homepilot.simulation.tick-ms:5000}") long tickMs,
+            MeterRegistry meters) {
+        this.tickTimer =
+                Timer.builder("homepilot.simulation.tick")
+                        .description("Bir simülasyon adımının süresi")
+                        .register(meters);
         this.engine = engine;
         this.home = home;
         this.clock = clock;
@@ -97,10 +117,11 @@ public class SimulationTicker {
         onEngine(() -> {
             settings = settingsRepository.load();
             restoreClock();
-            bathroomIds = rooms.findAllOrdered().stream()
-                    .filter(r -> r.name().equals("Banyo"))
-                    .map(RoomRepository.Room::id)
-                    .collect(Collectors.toSet());
+            bathroomIds =
+                    rooms.findAllOrdered().stream()
+                            .filter(r -> r.name().equals("Banyo"))
+                            .map(RoomRepository.Room::id)
+                            .collect(Collectors.toSet());
             trueValues.clear();
             home.sensors().forEach(s -> trueValues.put(s.id(), s.value()));
             aggregator.drain();
@@ -110,7 +131,8 @@ public class SimulationTicker {
 
     /**
      * Simüle saati kaldığı yerden sürdürür: kayıtlı saat ile sensörlerin son damgasının büyüğü.
-     * Saat asla geriye alınmaz; aksi halde aynı dakikalar yeniden yazılır ve istemciler yeni değerleri eski sanır.
+     * Saat asla geriye alınmaz; aksi halde aynı dakikalar yeniden yazılır ve istemciler yeni
+     * değerleri eski sanır.
      */
     private void restoreClock() {
         Instant restored = settingsRepository.loadSimTime().orElse(Instant.MIN);
@@ -126,7 +148,7 @@ public class SimulationTicker {
 
     public SimulationStatus status() {
         SimulationSettings s = settings;
-        return new SimulationStatus(clock.now(), s.speed(), s.paused());
+        return new SimulationStatus(clock.now(), s.speed(), s.paused(), s.outdoorProfile());
     }
 
     public SimulationStatus updateSettings(SimulationSettings newSettings) throws Exception {
@@ -140,7 +162,10 @@ public class SimulationTicker {
         });
     }
 
-    /** Bir adımı motor iş parçacığında çalıştırır ve bitmesini bekler (testler ve elle tetikleme için). */
+    /**
+     * Bir adımı motor iş parçacığında çalıştırır ve bitmesini bekler (testler ve elle tetikleme
+     * için).
+     */
     public void runTick() throws Exception {
         onEngine(() -> {
             tick();
@@ -155,6 +180,10 @@ public class SimulationTicker {
 
     /** Yalnızca motor iş parçacığında çalışır. */
     void tick() {
+        tickTimer.record(this::runTickBody);
+    }
+
+    private void runTickBody() {
         SimulationSettings s = settings;
         if (s.paused()) {
             return;
@@ -169,7 +198,7 @@ public class SimulationTicker {
         List<Sensor> all = home.sensors();
         Map<Long, Double> next = new HashMap<>();
 
-        double outdoor = OutdoorModel.temperature(local);
+        double outdoor = OutdoorModel.temperature(local, settings.outdoorProfile());
         Map<Long, Boolean> windowOpenByRoom = new HashMap<>();
 
         // 1) Kapı ve pencereler (sıcaklık modeli pencere durumuna bağlı olduğu için önce)
@@ -178,7 +207,9 @@ public class SimulationTicker {
             Optional<Device> lock = deviceInRoom(devices, sensor.roomId(), DeviceType.LOCK);
             boolean nowOpen;
             if (lock.isPresent()) {
-                nowOpen = OccupancyModel.nextEntranceDoor(open, lock.get().state().path("locked").asBoolean(true), rng);
+                nowOpen =
+                        OccupancyModel.nextEntranceDoor(
+                                open, lock.get().state().path("locked").asBoolean(true), rng);
             } else {
                 nowOpen = OccupancyModel.nextWindow(open, rng);
                 if (nowOpen) {
@@ -195,10 +226,18 @@ public class SimulationTicker {
                 next.put(sensor.id(), outdoor);
                 continue;
             }
-            ThermostatSetting thermostat = deviceInRoom(devices, sensor.roomId(), DeviceType.THERMOSTAT)
-                    .map(EnergyModel::thermostatSetting).orElse(null);
-            double t = RoomClimateModel.nextTemperature(trueValues.get(sensor.id()), outdoor, thermostat,
-                    windowOpenByRoom.getOrDefault(sensor.roomId(), false), dtMinutes, rng);
+            ThermostatSetting thermostat =
+                    deviceInRoom(devices, sensor.roomId(), DeviceType.THERMOSTAT)
+                            .map(EnergyModel::thermostatSetting)
+                            .orElse(null);
+            double t =
+                    RoomClimateModel.nextTemperature(
+                            trueValues.get(sensor.id()),
+                            outdoor,
+                            thermostat,
+                            windowOpenByRoom.getOrDefault(sensor.roomId(), false),
+                            dtMinutes,
+                            rng);
             next.put(sensor.id(), t);
             roomTemps.put(sensor.roomId(), t);
         }
@@ -206,11 +245,21 @@ public class SimulationTicker {
         // 3) Nem, hareket, enerji
         for (Sensor sensor : all) {
             switch (sensor.type()) {
-                case HUMIDITY -> next.put(sensor.id(), RoomClimateModel.nextHumidity(trueValues.get(sensor.id()),
-                        bathroomIds.contains(sensor.roomId()), local.getHour(), dtMinutes, rng));
-                case MOTION -> next.put(sensor.id(), OccupancyModel.motion(local.getHour(), rng) ? 1.0 : 0.0);
+                case HUMIDITY ->
+                        next.put(
+                                sensor.id(),
+                                RoomClimateModel.nextHumidity(
+                                        trueValues.get(sensor.id()),
+                                        bathroomIds.contains(sensor.roomId()),
+                                        local.getHour(),
+                                        dtMinutes,
+                                        rng));
+                case MOTION ->
+                        next.put(
+                                sensor.id(),
+                                OccupancyModel.motion(local.getHour(), rng) ? 1.0 : 0.0);
                 case ENERGY -> next.put(sensor.id(), EnergyModel.totalWatts(devices, roomTemps));
-                default -> { }
+                default -> {}
             }
         }
 
@@ -256,8 +305,8 @@ public class SimulationTicker {
     }
 
     /**
-     * Adımın kapsadığı her simüle dakika için bir örnek zamanı (eskiden yeniye). Böylece yüksek hızda da
-     * her dakikanın bir özeti olur ve enerji (Σ dakikalık W) doğru hesaplanır.
+     * Adımın kapsadığı her simüle dakika için bir örnek zamanı (eskiden yeniye). Böylece yüksek
+     * hızda da her dakikanın bir özeti olur ve enerji (Σ dakikalık W) doğru hesaplanır.
      */
     static List<Instant> sampleTimes(Instant now, Duration dt) {
         long minutes = dt.toMinutes();
@@ -275,8 +324,11 @@ public class SimulationTicker {
         return all.stream().filter(s -> s.type() == type).toList();
     }
 
-    private static Optional<Device> deviceInRoom(List<Device> devices, Long roomId, DeviceType type) {
-        return devices.stream().filter(d -> d.type() == type && Objects.equals(d.roomId(), roomId)).findFirst();
+    private static Optional<Device> deviceInRoom(
+            List<Device> devices, Long roomId, DeviceType type) {
+        return devices.stream()
+                .filter(d -> d.type() == type && Objects.equals(d.roomId(), roomId))
+                .findFirst();
     }
 
     static double round(SensorType type, double v) {

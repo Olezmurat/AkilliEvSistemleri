@@ -30,10 +30,16 @@ class AuthApiTest extends IntegrationTest {
     }
 
     MockHttpSession login(String user, String pass) throws Exception {
-        return (MockHttpSession) mvc.perform(post("/api/v1/auth/login").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body(user, pass)))
-                .andExpect(status().isOk())
-                .andReturn().getRequest().getSession(false);
+        return (MockHttpSession)
+                mvc.perform(
+                                post("/api/v1/auth/login")
+                                        .with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(body(user, pass)))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getRequest()
+                        .getSession(false);
     }
 
     @Test
@@ -46,8 +52,11 @@ class AuthApiTest extends IntegrationTest {
     @Test
     void loginWithWrongPasswordReturns401() throws Exception {
         limiter.reset("admin");
-        mvc.perform(post("/api/v1/auth/login").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body("admin", "wrong-password")))
+        mvc.perform(
+                        post("/api/v1/auth/login")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("admin", "wrong-password")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.detail").value("Kullanıcı adı veya şifre hatalı"));
     }
@@ -73,7 +82,8 @@ class AuthApiTest extends IntegrationTest {
     void logoutInvalidatesSession() throws Exception {
         limiter.reset("admin");
         MockHttpSession session = login("admin", "admin-pass-123");
-        mvc.perform(post("/api/v1/auth/logout").session(session).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/api/v1/auth/logout").session(session).with(csrf()))
+                .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/auth/me").session(session)).andExpect(status().isUnauthorized());
     }
 
@@ -81,14 +91,23 @@ class AuthApiTest extends IntegrationTest {
     void lockedAfterFiveFailedAttempts() throws Exception {
         limiter.reset("admin");
         for (int i = 0; i < 5; i++) {
-            mvc.perform(post("/api/v1/auth/login").with(csrf())
-                    .contentType(MediaType.APPLICATION_JSON).content(body("admin", "wrong-password")))
+            mvc.perform(
+                            post("/api/v1/auth/login")
+                                    .with(csrf())
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(body("admin", "wrong-password")))
                     .andExpect(status().isUnauthorized());
         }
-        mvc.perform(post("/api/v1/auth/login").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(body("ADMIN", "admin-pass-123")))
+        mvc.perform(
+                        post("/api/v1/auth/login")
+                                .with(csrf())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body("ADMIN", "admin-pass-123")))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.detail").value("Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin."));
+                .andExpect(
+                        jsonPath("$.detail")
+                                .value(
+                                        "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin."));
         limiter.reset("admin");
     }
 
@@ -96,7 +115,10 @@ class AuthApiTest extends IntegrationTest {
     void adminIsCreatedOnlyWhenUsersTableEmpty() throws Exception {
         adminBootstrap.run(null);
         assertThat(jdbc.sql("select count(*) from users").query(Long.class).single()).isEqualTo(1);
-        assertThat(jdbc.sql("select role from users where username = 'admin'").query(String.class).single())
+        assertThat(
+                        jdbc.sql("select role from users where username = 'admin'")
+                                .query(String.class)
+                                .single())
                 .isEqualTo("OWNER");
     }
 }

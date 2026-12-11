@@ -1,5 +1,6 @@
 package com.homepilot.simulation;
 
+import com.homepilot.common.ApiException.BadRequestException;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +26,11 @@ public class SimulationController {
 
     @PutMapping
     @PreAuthorize("hasRole('OWNER')")
-    public SimulationStatus update(@Valid @RequestBody SimulationSettings settings) throws Exception {
+    public SimulationStatus update(@Valid @RequestBody SimulationSettings settings)
+            throws Exception {
+        if (settings.outdoorProfile() == null) {
+            throw new BadRequestException("Dış sıcaklık profili seçilmeli");
+        }
         return ticker.updateSettings(settings);
     }
 }

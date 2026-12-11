@@ -32,13 +32,20 @@ class ReadingsApiTest extends ApiTest {
     @BeforeEach
     void seed() throws Exception {
         clock.set(NOW);
-        sensorId = jdbc.sql("select id from sensors where name = 'Salon Sıcaklığı'").query(Long.class).single();
-        jdbc.sql("delete from sensor_readings where sensor_id = :id").param("id", sensorId).update();
+        sensorId =
+                jdbc.sql("select id from sensors where name = 'Salon Sıcaklığı'")
+                        .query(Long.class)
+                        .single();
+        jdbc.sql("delete from sensor_readings where sensor_id = :id")
+                .param("id", sensorId)
+                .update();
         // Son 7 günün her dakikası için bir satır: 10080 satır
-        jdbc.sql("""
-                insert into sensor_readings (sensor_id, bucket, avg, min, max)
-                select :id, g, 20 + (extract(epoch from g)::bigint / 60 % 10), 19, 31
-                from generate_series(:from, :to, interval '1 minute') g""")
+        jdbc.sql(
+                        """
+                        insert into sensor_readings (sensor_id, bucket, avg, min, max)
+                        select :id, g, 20 + (extract(epoch from g)::bigint / 60 % 10), 19, 31
+                        from generate_series(:from, :to, interval '1 minute') g\
+                        """)
                 .param("id", sensorId)
                 .param("from", Timestamp.from(NOW.minus(Duration.ofDays(7))))
                 .param("to", Timestamp.from(NOW.minus(Duration.ofMinutes(1))))

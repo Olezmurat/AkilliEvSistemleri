@@ -1,0 +1,14 @@
+# /etc/caddy/Caddyfile — HOMEPILOT_DOMAIN, Caddy'nin kendi ortam dosyasından okunur
+# (/etc/caddy/homepilot-domain.env, içinde yalnızca alan adı); sertifika otomatik alınır.
+{$HOMEPILOT_DOMAIN} {
+	# SSE akışı (/api/v1/stream) sıkıştırılmaz ve tamponlanmadan iletilir.
+	@stream path /api/v1/stream
+	@rest not path /api/v1/stream
+
+	encode @rest zstd gzip
+
+	reverse_proxy @stream 127.0.0.1:8080 {
+		flush_interval -1
+	}
+	reverse_proxy @rest 127.0.0.1:8080
+}

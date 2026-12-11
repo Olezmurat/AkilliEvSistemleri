@@ -52,7 +52,11 @@ class SseHubTest {
 
         hub.broadcast("device.updated", java.util.Map.of("id", 1));
 
-        assertThat(a.sent).singleElement().asString().contains("event:device.updated").contains("data:");
+        assertThat(a.sent)
+                .singleElement()
+                .asString()
+                .contains("event:device.updated")
+                .contains("data:");
         assertThat(b.sent).hasSize(1);
     }
 

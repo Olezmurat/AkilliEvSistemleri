@@ -23,9 +23,9 @@ class TriggerMatcherTest {
     @Test
     void sensorCrossesOnlyOnTransition() {
         assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 25.9, 26.1)).isTrue();
-        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 26.0, 26.1)).isTrue();   // eşitten yukarı
-        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 26.1, 26.5)).isFalse();  // zaten üstte
-        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 25.0, 26.0)).isFalse();  // eşit: geçmedi
+        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 26.0, 26.1)).isTrue(); // eşitten yukarı
+        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 26.1, 26.5)).isFalse(); // zaten üstte
+        assertThat(TriggerMatcher.sensorCrossed(Op.GT, 26, 25.0, 26.0)).isFalse(); // eşit: geçmedi
         assertThat(TriggerMatcher.sensorCrossed(Op.LT, 5, 5.0, 4.9)).isTrue();
         assertThat(TriggerMatcher.sensorCrossed(Op.LT, 5, 4.9, 4.0)).isFalse();
     }
@@ -34,18 +34,26 @@ class TriggerMatcherTest {
     void timeWindowIsHalfOpenAndWrapsMidnight() {
         LocalTime t = LocalTime.of(12, 3);
         assertThat(TriggerMatcher.timeInWindow(t, at(11, 12, 0), at(11, 12, 5), null)).isTrue();
-        assertThat(TriggerMatcher.timeInWindow(t, at(11, 12, 3), at(11, 12, 8), null)).isFalse(); // (from, to]
+        assertThat(TriggerMatcher.timeInWindow(t, at(11, 12, 3), at(11, 12, 8), null))
+                .isFalse(); // (from, to]
         assertThat(TriggerMatcher.timeInWindow(t, at(11, 11, 58), at(11, 12, 3), null)).isTrue();
         LocalTime midnight = LocalTime.of(0, 1);
-        assertThat(TriggerMatcher.timeInWindow(midnight, at(11, 23, 58), at(12, 0, 3), null)).isTrue();
+        assertThat(TriggerMatcher.timeInWindow(midnight, at(11, 23, 58), at(12, 0, 3), null))
+                .isTrue();
     }
 
     @Test
     void timeWindowRespectsDays() {
         LocalTime t = LocalTime.of(0, 1);
         // pencere cumartesi 00:01'i içeriyor
-        assertThat(TriggerMatcher.timeInWindow(t, at(11, 23, 58), at(12, 0, 3), Set.of(DayOfWeek.SATURDAY))).isTrue();
-        assertThat(TriggerMatcher.timeInWindow(t, at(11, 23, 58), at(12, 0, 3), Set.of(DayOfWeek.FRIDAY))).isFalse();
+        assertThat(
+                        TriggerMatcher.timeInWindow(
+                                t, at(11, 23, 58), at(12, 0, 3), Set.of(DayOfWeek.SATURDAY)))
+                .isTrue();
+        assertThat(
+                        TriggerMatcher.timeInWindow(
+                                t, at(11, 23, 58), at(12, 0, 3), Set.of(DayOfWeek.FRIDAY)))
+                .isFalse();
         assertThat(TriggerMatcher.timeInWindow(t, at(11, 23, 58), at(12, 0, 3), Set.of())).isTrue();
     }
 
@@ -58,6 +66,7 @@ class TriggerMatcherTest {
         assertThat(TriggerMatcher.deviceBecame(off, on, "on", yes)).isTrue();
         assertThat(TriggerMatcher.deviceBecame(on, on90, "on", yes)).isFalse();
         assertThat(TriggerMatcher.deviceBecame(on, off, "on", yes)).isFalse();
-        assertThat(TriggerMatcher.deviceBecame(on, on90, "brightness", json.readTree("90.0"))).isTrue(); // sayı eşitliği
+        assertThat(TriggerMatcher.deviceBecame(on, on90, "brightness", json.readTree("90.0")))
+                .isTrue(); // sayı eşitliği
     }
 }

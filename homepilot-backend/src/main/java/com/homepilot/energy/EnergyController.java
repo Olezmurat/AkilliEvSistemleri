@@ -35,19 +35,27 @@ public class EnergyController {
         Duration range;
         int binHours;
         switch (period) {
-            case "day" -> { range = Duration.ofHours(24); binHours = 1; }
-            case "week" -> { range = Duration.ofDays(7); binHours = 24; }
+            case "day" -> {
+                range = Duration.ofHours(24);
+                binHours = 1;
+            }
+            case "week" -> {
+                range = Duration.ofDays(7);
+                binHours = 24;
+            }
             default -> throw new BadRequestException("Geçersiz dönem: day veya week olmalı");
         }
-        long sensorId = home.sensors().stream()
-                .filter(s -> s.type() == SensorType.ENERGY)
-                .map(Sensor::id)
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Enerji sensörü bulunamadı"));
+        long sensorId =
+                home.sensors().stream()
+                        .filter(s -> s.type() == SensorType.ENERGY)
+                        .map(Sensor::id)
+                        .findFirst()
+                        .orElseThrow(() -> new NotFoundException("Enerji sensörü bulunamadı"));
         Instant now = clock.now();
-        List<EnergySummary.Bucket> buckets = readings.energy(sensorId, now.minus(range), now, binHours).stream()
-                .map(b -> new EnergySummary.Bucket(b.start(), b.kwh()))
-                .toList();
+        List<EnergySummary.Bucket> buckets =
+                readings.energy(sensorId, now.minus(range), now, binHours).stream()
+                        .map(b -> new EnergySummary.Bucket(b.start(), b.kwh()))
+                        .toList();
         double total = buckets.stream().mapToDouble(EnergySummary.Bucket::kwh).sum();
         return new EnergySummary(period, total, buckets);
     }

@@ -12,8 +12,9 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Ayrı bağlamda çalışır: spring-security-test'in csrf() yardımcısı paylaşılan CsrfFilter'ın deposunu
- * test deposuyla değiştirdiği için gerçek çerez davranışı yalnızca temiz bağlamda doğrulanabilir.
+ * Ayrı bağlamda çalışır: spring-security-test'in csrf() yardımcısı paylaşılan CsrfFilter'ın
+ * deposunu test deposuyla değiştirdiği için gerçek çerez davranışı yalnızca temiz bağlamda
+ * doğrulanabilir.
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = "homepilot.test.context=csrf-cookie")
@@ -23,9 +24,11 @@ class CsrfCookieTest extends IntegrationTest {
 
     @Test
     void csrfEndpointIssuesReadableLaxCookie() throws Exception {
-        var res = mvc.perform(get("/api/v1/auth/csrf"))
-                .andExpect(status().isNoContent())
-                .andReturn().getResponse();
+        var res =
+                mvc.perform(get("/api/v1/auth/csrf"))
+                        .andExpect(status().isNoContent())
+                        .andReturn()
+                        .getResponse();
         assertThat(res.getCookie("XSRF-TOKEN")).isNotNull();
         assertThat(res.getCookie("XSRF-TOKEN").getValue()).isNotBlank();
         assertThat(res.getCookie("XSRF-TOKEN").isHttpOnly()).isFalse();

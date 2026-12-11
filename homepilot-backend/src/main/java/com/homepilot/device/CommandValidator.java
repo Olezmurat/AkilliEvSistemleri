@@ -6,7 +6,10 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Komutu cihaz tipine göre doğrular ve yeni durumu üretir. Saf fonksiyondur; girdi durumunu değiştirmez. */
+/**
+ * Komutu cihaz tipine göre doğrular ve yeni durumu üretir. Saf fonksiyondur; girdi durumunu
+ * değiştirmez.
+ */
 @Component
 public class CommandValidator {
 
@@ -26,7 +29,8 @@ public class CommandValidator {
             case LIGHT -> {
                 switch (cmd.action()) {
                     case "SET_POWER" -> next.put("on", bool(v));
-                    case "SET_BRIGHTNESS" -> next.put("brightness", intInRange(v, 0, 100, INVALID_BRIGHTNESS));
+                    case "SET_BRIGHTNESS" ->
+                            next.put("brightness", intInRange(v, 0, 100, INVALID_BRIGHTNESS));
                     default -> throw new BadRequestException(INVALID_COMMAND);
                 }
             }
@@ -75,7 +79,11 @@ public class CommandValidator {
     }
 
     private static int intInRange(JsonNode v, int min, int max, String message) {
-        if (v == null || !v.isIntegralNumber() || !v.canConvertToInt() || v.asInt() < min || v.asInt() > max) {
+        if (v == null
+                || !v.isIntegralNumber()
+                || !v.canConvertToInt()
+                || v.asInt() < min
+                || v.asInt() > max) {
             throw new BadRequestException(message);
         }
         return v.asInt();

@@ -58,7 +58,7 @@ function describeCondition(c: Condition, ctx: DescribeContext): string {
   }
 }
 
-function describeCommand(action: string, value: unknown): string {
+export function describeCommand(action: string, value: unknown): string {
   switch (action) {
     case 'SET_POWER':
       return value ? 'Aç' : 'Kapat'

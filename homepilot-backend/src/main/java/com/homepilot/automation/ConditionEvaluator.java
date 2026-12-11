@@ -10,7 +10,8 @@ import tools.jackson.databind.JsonNode;
 public final class ConditionEvaluator {
 
     /** Cihaz kimliği → durum, sensör kimliği → değer (yoksa null). */
-    public record Lookup(Function<Long, JsonNode> deviceState, Function<Long, Double> sensorValue) {}
+    public record Lookup(
+            Function<Long, JsonNode> deviceState, Function<Long, Double> sensorValue) {}
 
     private ConditionEvaluator() {}
 

@@ -28,23 +28,31 @@ class RetentionJobTest extends IntegrationTest {
 
         insertReading(sensor, simNow.minus(Duration.ofDays(31)));
         insertReading(sensor, simNow.minus(Duration.ofDays(29)));
-        insertEvent(device, Instant.now().minus(Duration.ofDays(91)));
-        insertEvent(device, Instant.now().minus(Duration.ofDays(89)));
+        insertEvent(device, simNow.minus(Duration.ofDays(91)));
+        insertEvent(device, simNow.minus(Duration.ofDays(89)));
 
         job.run();
 
         assertThat(jdbc.sql("select bucket from sensor_readings").query(Timestamp.class).list())
-                .singleElement().isEqualTo(Timestamp.from(simNow.minus(Duration.ofDays(29))));
-        assertThat(jdbc.sql("select count(*) from device_events").query(Long.class).single()).isEqualTo(1);
+                .singleElement()
+                .isEqualTo(Timestamp.from(simNow.minus(Duration.ofDays(29))));
+        assertThat(jdbc.sql("select count(*) from device_events").query(Long.class).single())
+                .isEqualTo(1);
     }
 
     void insertReading(long sensor, Instant bucket) {
-        jdbc.sql("insert into sensor_readings (sensor_id, bucket, avg, min, max) values (:s, :b, 1, 1, 1)")
-                .param("s", sensor).param("b", Timestamp.from(bucket)).update();
+        jdbc.sql(
+                        "insert into sensor_readings (sensor_id, bucket, avg, min, max) values (:s, :b, 1, 1, 1)")
+                .param("s", sensor)
+                .param("b", Timestamp.from(bucket))
+                .update();
     }
 
     void insertEvent(long device, Instant at) {
-        jdbc.sql("insert into device_events (device_id, actor_type, action, created_at) values (:d, 'SIMULATION', 'X', :t)")
-                .param("d", device).param("t", Timestamp.from(at)).update();
+        jdbc.sql(
+                        "insert into device_events (device_id, actor_type, action, created_at) values (:d, 'SIMULATION', 'X', :t)")
+                .param("d", device)
+                .param("t", Timestamp.from(at))
+                .update();
     }
 }

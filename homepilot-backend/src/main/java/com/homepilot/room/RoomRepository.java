@@ -17,7 +17,8 @@ public class RoomRepository {
 
     public List<Room> findAllOrdered() {
         return jdbc.sql("select id, name, sort_order from rooms order by sort_order, id")
-                .query((rs, n) -> new Room(rs.getLong("id"), rs.getString("name"), rs.getInt("sort_order")))
+                .query((rs, n) ->
+                        new Room(rs.getLong("id"), rs.getString("name"), rs.getInt("sort_order")))
                 .list();
     }
 }

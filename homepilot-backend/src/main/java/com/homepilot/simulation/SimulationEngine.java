@@ -12,8 +12,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Evin durumunu değiştiren her işi (kullanıcı komutları, simülasyon adımları, sahneler ve otomasyonlar)
- * tek bir iş parçacığında sırayla çalıştırır. Böylece kilit gerekmeden yarış durumları önlenir.
+ * Evin durumunu değiştiren her işi (kullanıcı komutları, simülasyon adımları, sahneler ve
+ * otomasyonlar) tek bir iş parçacığında sırayla çalıştırır. Böylece kilit gerekmeden yarış
+ * durumları önlenir.
  */
 @Component
 public class SimulationEngine {
@@ -21,12 +22,15 @@ public class SimulationEngine {
     private static final Logger log = LoggerFactory.getLogger(SimulationEngine.class);
 
     private volatile Thread engineThread;
-    private final ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, r -> {
-        Thread t = new Thread(r, "sim-engine");
-        t.setDaemon(true);
-        engineThread = t;
-        return t;
-    });
+    private final ScheduledThreadPoolExecutor executor =
+            new ScheduledThreadPoolExecutor(
+                    1,
+                    r -> {
+                        Thread t = new Thread(r, "sim-engine");
+                        t.setDaemon(true);
+                        engineThread = t;
+                        return t;
+                    });
 
     public <T> CompletableFuture<T> submit(Callable<T> task) {
         CompletableFuture<T> result = new CompletableFuture<>();
@@ -51,10 +55,16 @@ public class SimulationEngine {
      */
     public void awaitIdle() throws InterruptedException, ExecutionException {
         for (int i = 0; i < 100; i++) {
-            // Kontrol motor iş parçacığında yapılır: o an başka iş çalışmıyordur, yalnızca kuyruğa bakmak yeter.
+            // Kontrol motor iş parçacığında yapılır: o an başka iş çalışmıyordur, yalnızca kuyruğa
+            // bakmak yeter.
             // Periyodik tick görevi kuyrukta hep durur; yalnızca tek seferlik işler sayılır.
-            boolean idle = submit(() -> executor.getQueue().stream()
-                    .allMatch(r -> r instanceof RunnableScheduledFuture<?> f && f.isPeriodic())).get();
+            boolean idle =
+                    submit(() ->
+                                    executor.getQueue().stream()
+                                            .allMatch(r ->
+                                                    r instanceof RunnableScheduledFuture<?> f
+                                                            && f.isPeriodic()))
+                            .get();
             if (idle) {
                 return;
             }
@@ -62,15 +72,22 @@ public class SimulationEngine {
         throw new IllegalStateException("Motor kuyruğu boşalmadı");
     }
 
-    /** Görevi motor iş parçacığında düzenli aralıklarla çalıştırır; bir çalıştırmanın hatası sonrakileri durdurmaz. */
+    /**
+     * Görevi motor iş parçacığında düzenli aralıklarla çalıştırır; bir çalıştırmanın hatası
+     * sonrakileri durdurmaz.
+     */
     public void scheduleAtFixedRate(Runnable task, long periodMs) {
-        executor.scheduleAtFixedRate(() -> {
-            try {
-                task.run();
-            } catch (RuntimeException e) {
-                log.error("Simülasyon adımı başarısız", e);
-            }
-        }, periodMs, periodMs, TimeUnit.MILLISECONDS);
+        executor.scheduleAtFixedRate(
+                () -> {
+                    try {
+                        task.run();
+                    } catch (RuntimeException e) {
+                        log.error("Simülasyon adımı başarısız", e);
+                    }
+                },
+                periodMs,
+                periodMs,
+                TimeUnit.MILLISECONDS);
     }
 
     @PreDestroy

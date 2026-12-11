@@ -38,10 +38,20 @@ public abstract class ApiTest extends IntegrationTest {
     }
 
     protected MockHttpSession login(String username, String password) throws Exception {
-        return (MockHttpSession) mvc.perform(post("/api/v1/auth/login").with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
-                .andExpect(status().isOk())
-                .andReturn().getRequest().getSession(false);
+        return (MockHttpSession)
+                mvc.perform(
+                                post("/api/v1/auth/login")
+                                        .with(csrf())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                "{\"username\":\""
+                                                        + username
+                                                        + "\",\"password\":\""
+                                                        + password
+                                                        + "\"}"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getRequest()
+                        .getSession(false);
     }
 }

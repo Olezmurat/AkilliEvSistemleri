@@ -114,7 +114,12 @@ describe('useLiveStream', () => {
     act(() => es.emit('sensor.updated', { ...salonTemp, value: 20, updatedAt: '2026-12-11T09:59:00Z' }))
     expect(client.getQueryData<Sensor[]>(SENSORS_KEY)![0].value).toBe(23.4)
 
-    const status: SimulationStatus = { simTime: '2026-12-11T10:00:05Z', speed: 60, paused: false }
+    const status: SimulationStatus = {
+      simTime: '2026-12-11T10:00:05Z',
+      speed: 60,
+      paused: false,
+      outdoorProfile: 'BAHAR',
+    }
     act(() => es.emit('simulation.updated', status))
     expect(client.getQueryData(SIMULATION_KEY)).toEqual(status)
   })

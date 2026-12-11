@@ -1,9 +1,9 @@
 package com.homepilot.simulation.model;
 
 /**
- * Oda sıcaklığı ve nemi. Klima çalışırken oda hedefe yaklaşır (zaman sabiti 20 dk); çalışmazken dış ortama ısı
- * kaybeder (zaman sabiti 180 dk, pencere açıkken 4 kat hızlı). Adım için kesin üstel çözüm kullanılır;
- * böylece 60× gibi büyük zaman adımlarında bile değer hedefi aşmaz ve salınmaz.
+ * Oda sıcaklığı ve nemi. Klima çalışırken oda hedefe yaklaşır (zaman sabiti 20 dk); çalışmazken dış
+ * ortama ısı kaybeder (zaman sabiti 180 dk, pencere açıkken 4 kat hızlı). Adım için kesin üstel
+ * çözüm kullanılır; böylece 60× gibi büyük zaman adımlarında bile değer hedefi aşmaz ve salınmaz.
  */
 public final class RoomClimateModel {
 
@@ -37,8 +37,13 @@ public final class RoomClimateModel {
         };
     }
 
-    public static double nextTemperature(double t, double outdoor, ThermostatSetting thermostat, boolean windowOpen,
-                                         double dtMinutes, Rng rng) {
+    public static double nextTemperature(
+            double t,
+            double outdoor,
+            ThermostatSetting thermostat,
+            boolean windowOpen,
+            double dtMinutes,
+            Rng rng) {
         double next;
         if (isHvacActive(t, thermostat)) {
             // Klima ısı kaybını karşılayacak güçtedir: oda hedefe üstel yaklaşır ve hedefte durur.
@@ -53,7 +58,8 @@ public final class RoomClimateModel {
         return clamp(next + rng.noise(TEMP_NOISE), MIN_TEMP, MAX_TEMP);
     }
 
-    public static double nextHumidity(double h, boolean bathroom, int hour, double dtMinutes, Rng rng) {
+    public static double nextHumidity(
+            double h, boolean bathroom, int hour, double dtMinutes, Rng rng) {
         boolean shower = bathroom && (hour == 7 || hour == 22);
         double target = shower ? SHOWER_HUMIDITY : HUMIDITY_TARGET;
         double next = target + (h - target) * Math.exp(-dtMinutes / HUMIDITY_TAU_MIN);

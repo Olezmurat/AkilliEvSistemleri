@@ -7,7 +7,13 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 /** Kullanıcı kaydı; aynı zamanda oturumda saklanan Spring Security kimliğidir. */
-public record User(long id, String username, String passwordHash, String displayName, Role role, boolean enabled)
+public record User(
+        long id,
+        String username,
+        String passwordHash,
+        String displayName,
+        Role role,
+        boolean enabled)
         implements UserDetails {
 
     @Override

@@ -1,0 +1,26 @@
+# /etc/systemd/system/homepilot.service
+[Unit]
+Description=HomePilot akıllı ev uygulaması
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=homepilot
+Group=homepilot
+EnvironmentFile=/etc/homepilot/homepilot.env
+# Yalnızca yerel arayüzü dinler; dışarıya Caddy açılır.
+Environment=SERVER_ADDRESS=127.0.0.1
+ExecStart=/usr/bin/java -Xmx384m -jar /opt/homepilot/homepilot.jar
+Restart=on-failure
+RestartSec=5
+SuccessExitStatus=143
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/log/homepilot
+
+[Install]
+WantedBy=multi-user.target
