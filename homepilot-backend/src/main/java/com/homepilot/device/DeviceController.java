@@ -1,9 +1,15 @@
 package com.homepilot.device;
 
 import com.homepilot.common.ApiException.NotFoundException;
+import com.homepilot.simulation.HomeState;
+import com.homepilot.user.User;
+import jakarta.validation.Valid;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,15 +18,17 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/devices")
 public class DeviceController {
 
-    private final DeviceRepository devices;
+    private final HomeState home;
+    private final DeviceCommandService commands;
 
-    public DeviceController(DeviceRepository devices) {
-        this.devices = devices;
+    public DeviceController(HomeState home, DeviceCommandService commands) {
+        this.home = home;
+        this.commands = commands;
     }
 
     @GetMapping
     public List<DeviceDto> list(@RequestParam(required = false) Long roomId) {
-        return devices.findAll().stream()
+        return home.snapshot().stream()
                 .filter(d -> roomId == null || d.roomId() == roomId)
                 .map(DeviceDto::from)
                 .toList();
@@ -28,6 +36,12 @@ public class DeviceController {
 
     @GetMapping("/{id}")
     public DeviceDto get(@PathVariable long id) {
-        return devices.findById(id).map(DeviceDto::from).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
+        return home.get(id).map(DeviceDto::from).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));
+    }
+
+    @PostMapping("/{id}/commands")
+    public DeviceDto command(@PathVariable long id, @Valid @RequestBody CommandRequest cmd,
+                             @AuthenticationPrincipal User user) {
+        return commands.execute(id, cmd, user.id());
     }
 }

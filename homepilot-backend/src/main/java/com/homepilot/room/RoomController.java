@@ -1,7 +1,7 @@
 package com.homepilot.room;
 
 import com.homepilot.device.DeviceDto;
-import com.homepilot.device.DeviceRepository;
+import com.homepilot.simulation.HomeState;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -16,16 +16,16 @@ public class RoomController {
     public record RoomDto(long id, String name, int sortOrder, List<DeviceDto> devices) {}
 
     private final RoomRepository rooms;
-    private final DeviceRepository devices;
+    private final HomeState home;
 
-    public RoomController(RoomRepository rooms, DeviceRepository devices) {
+    public RoomController(RoomRepository rooms, HomeState home) {
         this.rooms = rooms;
-        this.devices = devices;
+        this.home = home;
     }
 
     @GetMapping
     public List<RoomDto> list() {
-        Map<Long, List<DeviceDto>> byRoom = devices.findAll().stream()
+        Map<Long, List<DeviceDto>> byRoom = home.snapshot().stream()
                 .map(DeviceDto::from)
                 .collect(Collectors.groupingBy(DeviceDto::roomId));
         return rooms.findAllOrdered().stream()
