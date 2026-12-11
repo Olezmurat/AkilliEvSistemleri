@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Header } from '../components/Header'
 import { Segmented } from '../components/Segmented'
+import { DeviceFilter, EventList } from '../features/events/EventList'
 import { EnergyChart } from '../features/history/EnergyChart'
 import { formatKwh } from '../features/history/format'
 import { SensorChart } from '../features/history/SensorChart'
@@ -30,6 +31,7 @@ export default function HistoryPage() {
   const [selectedId, setSelectedId] = useState<number>()
   const [range, setRange] = useState<ReadingRange>('24h')
   const [period, setPeriod] = useState<EnergyPeriod>('day')
+  const [eventDevice, setEventDevice] = useState<number>()
 
   const sensor = chartable.find((s) => s.id === selectedId) ?? chartable[0]
   const readings = useReadings(sensor?.id, range)
@@ -110,6 +112,10 @@ export default function HistoryPage() {
           ) : (
             <EnergyChart summary={energy.data} />
           )}
+        </Card>
+
+        <Card title="Olay geçmişi" actions={<DeviceFilter value={eventDevice} onChange={setEventDevice} />}>
+          <EventList deviceId={eventDevice} />
         </Card>
       </main>
     </div>

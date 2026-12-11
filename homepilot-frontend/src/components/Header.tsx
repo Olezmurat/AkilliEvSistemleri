@@ -26,7 +26,7 @@ export function Header() {
           <nav aria-label="Ana gezinme" className="ml-6 flex gap-1 text-sm">
             {[
               { to: '/', label: 'Pano' },
-              { to: '/grafikler', label: 'Grafikler' },
+              { to: '/grafikler', label: 'Geçmiş' },
               { to: '/otomasyonlar', label: 'Otomasyonlar' },
               ...(me?.role === 'OWNER' ? [{ to: '/ayarlar', label: 'Ayarlar' }] : []),
             ].map((l) => (

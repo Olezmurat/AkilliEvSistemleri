@@ -174,3 +174,23 @@ export interface Rule extends RuleInput {
   /** simüle zaman */
   lastFiredAt: string | null
 }
+
+export type ActorType = 'USER' | 'AUTOMATION' | 'SCENE' | 'SIMULATION'
+
+export interface EventDto {
+  id: number
+  deviceId: number
+  deviceName: string
+  roomName: string
+  actorType: ActorType
+  actorId: number | null
+  actorName: string | null
+  action: string
+  payload: unknown
+  createdAt: string
+}
+
+export interface EventPage {
+  items: EventDto[]
+  nextBefore: number | null
+}
