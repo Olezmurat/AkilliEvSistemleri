@@ -56,8 +56,9 @@ public class PushController {
     @DeleteMapping("/subscriptions")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unsubscribe(
-            @AuthenticationPrincipal User user, @RequestBody PushRequests.Unsubscribe req) {
-        if (req.endpoint() != null) {
+            @AuthenticationPrincipal User user,
+            @RequestBody(required = false) PushRequests.Unsubscribe req) {
+        if (req != null && req.endpoint() != null) {
             repo.deleteForUser(user.id(), req.endpoint());
         }
     }

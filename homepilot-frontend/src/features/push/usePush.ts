@@ -36,6 +36,8 @@ export function usePush() {
   const supported = support === 'supported'
   const queryClient = useQueryClient()
   const [endpoint, setEndpoint] = useState<string | null | undefined>(undefined)
+  // Açılışta tarayıcıda bulunan abonelik; sunucuda bu hesaba ait değilse başka hesaptan kalmıştır.
+  const [foundAtStart, setFoundAtStart] = useState<string | null>(null)
   const [permission, setPermission] = useState<NotificationPermission | null>(
     supported ? Notification.permission : null,
   )
@@ -56,7 +58,11 @@ export function usePush() {
     if (!supported) return
     let alive = true
     browserSubscription()
-      .then((s) => alive && setEndpoint(s?.endpoint ?? null))
+      .then((s) => {
+        if (!alive) return
+        setFoundAtStart(s?.endpoint ?? null)
+        setEndpoint(s?.endpoint ?? null)
+      })
       .catch(() => alive && setEndpoint(null))
     return () => {
       alive = false
@@ -64,6 +70,20 @@ export function usePush() {
   }, [supported])
 
   const mine = subscriptions.data?.find((s) => s.endpoint === endpoint)
+
+  // Oturumu bitmiş başka bir hesabın aboneliği bu cihazda kalmışsa bırakılır: menü "kapalı" derken
+  // cihaz bildirim almaya devam etmesin. Sunucudaki eski kayıt ilk gönderimde 410 ile silinir.
+  const leftover = subscriptions.data !== undefined && endpoint != null && !mine && endpoint === foundAtStart
+  useEffect(() => {
+    if (!leftover) return
+    browserSubscription()
+      .then((s) => s?.unsubscribe())
+      .catch(() => {})
+      .finally(() => {
+        setFoundAtStart(null)
+        setEndpoint(null)
+      })
+  }, [leftover])
 
   let status: PushStatus
   if (support !== 'supported') status = support
@@ -75,10 +95,13 @@ export function usePush() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: SUBSCRIPTIONS_KEY })
 
-  const enable = async (level: PushLevel) => {
+  /** İzin penceresi karar verilmeden kapatılırsa 'dismissed' döner. */
+  const enable = async (level: PushLevel): Promise<'dismissed' | undefined> => {
+    setFoundAtStart(null)
     const granted = await Notification.requestPermission()
     setPermission(granted)
-    if (granted !== 'granted' || !config.data?.publicKey) return
+    if (granted === 'default') return 'dismissed'
+    if (granted !== 'granted' || !config.data?.publicKey) return undefined
     const reg = await navigator.serviceWorker.ready
     const sub =
       (await reg.pushManager.getSubscription()) ??
@@ -89,6 +112,7 @@ export function usePush() {
     await saveSubscription(sub, level)
     setEndpoint(sub.endpoint)
     await refresh()
+    return undefined
   }
 
   const setLevel = async (level: PushLevel) => {

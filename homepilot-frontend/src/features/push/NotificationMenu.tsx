@@ -18,6 +18,8 @@ const MESSAGES = {
   denied: 'Bildirim izni kapalı. Tarayıcı ayarlarından bu site için bildirimlere izin verin',
 } as const
 
+const DISMISSED = "İzin verilmedi. Yeniden denemek için Bildirimleri aç'a basıp izin verin"
+
 /** Başlıktaki zil: bu cihazda bildirimleri açar, seviyesini seçer, kapatır. */
 export function NotificationMenu() {
   return (
@@ -66,7 +68,11 @@ function NotificationPanel() {
           <button
             type="button"
             disabled={busy}
-            onClick={() => run(() => enable('WARNING'))}
+            onClick={() =>
+              run(async () => {
+                if ((await enable('WARNING')) === 'dismissed') setError(DISMISSED)
+              })
+            }
             className="self-start rounded-lg bg-neutral-900 px-3 py-1.5 font-medium text-white transition-colors duration-150 ease-out hover:bg-neutral-800 disabled:opacity-50"
           >
             Bildirimleri aç

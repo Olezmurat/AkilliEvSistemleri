@@ -130,6 +130,35 @@ describe('NotificationMenu', () => {
     expect(env.subscribe).not.toHaveBeenCalled()
   })
 
+  it('explainsDismissedPermissionPrompt', async () => {
+    const env = installPushEnv({ grant: 'default' })
+    mockApi({
+      'GET /push/config': () => jsonResponse(200, { enabled: true, publicKey: PUBLIC_KEY }),
+      'GET /push/subscriptions': () => jsonResponse(200, []),
+    })
+    renderWithProviders(<NotificationMenu />)
+    await openMenu()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bildirimleri aç' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('İzin verilmedi')
+    expect(screen.getByRole('button', { name: 'Bildirimleri aç' })).toBeInTheDocument()
+    expect(env.subscribe).not.toHaveBeenCalled()
+  })
+
+  it('releasesSubscriptionLeftByAnotherAccount', async () => {
+    const env = installPushEnv({ permission: 'granted', existing: true })
+    mockApi({
+      'GET /push/config': () => jsonResponse(200, { enabled: true, publicKey: PUBLIC_KEY }),
+      'GET /push/subscriptions': () => jsonResponse(200, []),
+    })
+    renderWithProviders(<NotificationMenu />)
+    await openMenu()
+
+    expect(await screen.findByRole('button', { name: 'Bildirimleri aç' })).toBeInTheDocument()
+    await waitFor(() => expect(env.unsubscribe).toHaveBeenCalled())
+  })
+
   it('browserSubscribeErrorIsShownInTurkish', async () => {
     const env = installPushEnv()
     env.subscribe.mockRejectedValueOnce(

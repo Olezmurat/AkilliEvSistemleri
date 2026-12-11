@@ -95,6 +95,40 @@ class PushNotifierTest extends IntegrationTest {
     }
 
     @Test
+    void forgetsRulesOnceTheirIntervalPassed() {
+        bus.publish(fired(1, SIM, Action.Level.WARNING, 0));
+        bus.publish(fired(2, SIM, Action.Level.WARNING, 0));
+        assertThat(notifier.trackedRules()).isEqualTo(2);
+
+        clock.advance(PushNotifier.MIN_INTERVAL.plusSeconds(1));
+        bus.publish(fired(3, SIM.plusSeconds(60), Action.Level.WARNING, 0));
+        assertThat(notifier.trackedRules()).isEqualTo(1);
+    }
+
+    @Test
+    void senderQueueIsBounded() throws Exception {
+        ExecutorService ex = PushNotifier.newSenderExecutor();
+        java.util.concurrent.CountDownLatch hold = new java.util.concurrent.CountDownLatch(1);
+        try {
+            ex.execute(() -> {
+                try {
+                    hold.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+            for (int i = 0; i < PushNotifier.QUEUE_LIMIT; i++) {
+                ex.execute(() -> {});
+            }
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> ex.execute(() -> {}))
+                    .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+        } finally {
+            hold.countDown();
+            ex.shutdownNow();
+        }
+    }
+
+    @Test
     void throttlesPerRuleInRealTime() {
         repo.upsert(admin, "https://p/all", "k", "a", PushLevel.ALL);
 
