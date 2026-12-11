@@ -1,0 +1,1 @@
+// test: sahte service worker
