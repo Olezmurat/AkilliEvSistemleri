@@ -18,13 +18,14 @@ public class UserService {
             "Kullanıcı adı 3–50 karakter olmalı; yalnızca harf, rakam, nokta, tire ve alt çizgi";
     static final String DISPLAY_NAME_MSG = "Görünen ad 1 ile 100 karakter arasında olmalı";
     static final String PASSWORD_MSG = "Şifre en az 10 karakter olmalı";
+    static final String PASSWORD_TOO_LONG_MSG =
+            "Şifre en fazla 72 bayt olabilir (Türkçe harfler 2 bayt sayılır)";
     static final String DUPLICATE_MSG = "Bu kullanıcı adı zaten kullanılıyor";
     static final String NOT_FOUND_MSG = "Kullanıcı bulunamadı";
     static final String LAST_OWNER_MSG =
             "Son ev sahibi silinemez, kapatılamaz veya yetkisi düşürülemez";
 
     private static final Pattern USERNAME = Pattern.compile("^[a-zA-Z0-9._-]{3,50}$");
-    private static final int MAX_PASSWORD = 200;
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
@@ -119,10 +120,11 @@ public class UserService {
 
     /** Geçerli şifrenin özetini, geçersizse null döner. */
     private String hash(String password) {
-        if (password == null
-                || password.length() < AdminBootstrap.MIN_PASSWORD_LENGTH
-                || password.length() > MAX_PASSWORD) {
+        if (password == null || password.length() < AdminBootstrap.MIN_PASSWORD_LENGTH) {
             return null;
+        }
+        if (AdminBootstrap.tooLong(password)) {
+            throw new BadRequestException(PASSWORD_TOO_LONG_MSG);
         }
         return encoder.encode(password);
     }

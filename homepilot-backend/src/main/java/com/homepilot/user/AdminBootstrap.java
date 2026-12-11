@@ -15,6 +15,14 @@ public class AdminBootstrap implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
     static final int MIN_PASSWORD_LENGTH = 10;
 
+    /** BCrypt yalnızca ilk 72 baytı kullanır ve daha uzununu reddeder. */
+    static final int MAX_PASSWORD_BYTES = 72;
+
+    static boolean tooLong(String password) {
+        return password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length
+                > MAX_PASSWORD_BYTES;
+    }
+
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final String username;
@@ -40,6 +48,12 @@ public class AdminBootstrap implements ApplicationRunner {
             log.warn(
                     "Hiç kullanıcı yok. HOMEPILOT_ADMIN_USERNAME ve en az {} karakterli HOMEPILOT_ADMIN_PASSWORD tanımlayın.",
                     MIN_PASSWORD_LENGTH);
+            return;
+        }
+        if (tooLong(password)) {
+            log.warn(
+                    "HOMEPILOT_ADMIN_PASSWORD en fazla {} bayt olabilir; ilk hesap oluşturulmadı.",
+                    MAX_PASSWORD_BYTES);
             return;
         }
         users.insert(username, encoder.encode(password), "Ev Sahibi", Role.OWNER);

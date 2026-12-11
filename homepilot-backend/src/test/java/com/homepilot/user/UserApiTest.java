@@ -295,4 +295,43 @@ class UserApiTest extends ApiTest {
                                 "sifre-12345", userRepo.findById(id).orElseThrow().passwordHash()))
                 .isFalse();
     }
+
+    @Test
+    void passwordOver72BytesIs400() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        String tooLong = "a".repeat(73);
+        String turkish = "ş".repeat(37); // 74 bayt
+        String limit = "a".repeat(72);
+        String msg = "Şifre en fazla 72 bayt olabilir (Türkçe harfler 2 bayt sayılır)";
+        for (String bad : List.of(tooLong, turkish)) {
+            send(
+                            post("/api/v1/users"),
+                            owner,
+                            """
+                            {"username":"uzun","displayName":"X","password":"%s","role":"MEMBER"}\
+                            """
+                                    .formatted(bad))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value(msg));
+        }
+        long id = createUser(owner, "uzunsifre", "MEMBER");
+        send(
+                        put("/api/v1/users/" + id),
+                        owner,
+                        """
+                        {"displayName":"X","role":"MEMBER","enabled":true,"password":"%s"}\
+                        """
+                                .formatted(tooLong))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(msg));
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"sinir","displayName":"X","password":"%s","role":"MEMBER"}\
+                        """
+                                .formatted(limit))
+                .andExpect(status().isCreated());
+    }
 }
