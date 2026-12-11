@@ -197,6 +197,19 @@ class AutomationEngineTest extends IntegrationTest {
     }
 
     @Test
+    void timeRuleConditionsUseTriggerTimeNotTickEnd() throws Exception {
+        // 60x: tick (12:00, 12:05] biter; kural 12:03'te, koşul aralığı 12:04'te bitiyor
+        createRule("saat-koşul", new Trigger.Time("12:03", null),
+                List.of(new Condition.TimeRange("11:00", "12:04")), List.of(notify("aralıkta")), 0);
+        ticker.updateSettings(new SimulationSettings(60, false));
+
+        ticker.runTick();
+        engine.awaitIdle();
+
+        assertThat(messages()).containsExactly("aralıkta");
+    }
+
+    @Test
     void failingActionDoesNotStopOthers() throws Exception {
         // doğrulamayı atlayarak doğrudan kaydedilmiş bozuk aksiyon: lambaya SET_MODE
         sensorChanges("Mutfak Sıcaklığı", 21);

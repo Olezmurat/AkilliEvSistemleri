@@ -19,14 +19,20 @@ public final class TriggerMatcher {
 
     /** {@code at} saati (yerel) {@code (from, to]} aralığına düşüyor mu? Aralık en fazla 24 saat olmalı. */
     public static boolean timeInWindow(LocalTime at, ZonedDateTime from, ZonedDateTime to, Set<DayOfWeek> days) {
+        return matchInWindow(at, from, to, days).isPresent();
+    }
+
+    /** Saat penceresi (from, to] içinde eşleşen an; koşullar bu anla değerlendirilir. */
+    public static java.util.Optional<ZonedDateTime> matchInWindow(LocalTime at, ZonedDateTime from, ZonedDateTime to,
+            Set<DayOfWeek> days) {
         ZonedDateTime candidate = from.toLocalDate().atTime(at).atZone(from.getZone());
         if (!candidate.isAfter(from)) {
             candidate = candidate.plusDays(1);
         }
-        if (candidate.isAfter(to)) {
-            return false;
+        if (candidate.isAfter(to) || !(days == null || days.isEmpty() || days.contains(candidate.getDayOfWeek()))) {
+            return java.util.Optional.empty();
         }
-        return days == null || days.isEmpty() || days.contains(candidate.getDayOfWeek());
+        return java.util.Optional.of(candidate);
     }
 
     /** Cihazın {@code field} alanı {@code value} oldu mu (önceden değilken)? */

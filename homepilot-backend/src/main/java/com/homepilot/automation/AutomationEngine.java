@@ -153,9 +153,9 @@ public class AutomationEngine {
 
     private void onTick(Instant from, Instant to) {
         for (Rule rule : rules) {
-            if (rule.enabled() && rule.trigger() instanceof Trigger.Time t
-                    && TriggerMatcher.timeInWindow(LocalTime.parse(t.at()), from.atZone(ZONE), to.atZone(ZONE), t.days())) {
-                fire(rule, 1);
+            if (rule.enabled() && rule.trigger() instanceof Trigger.Time t) {
+                TriggerMatcher.matchInWindow(LocalTime.parse(t.at()), from.atZone(ZONE), to.atZone(ZONE), t.days())
+                        .ifPresent(at -> fire(rule, 1, at.toLocalTime()));
             }
         }
     }
@@ -169,6 +169,11 @@ public class AutomationEngine {
     }
 
     private void fire(Rule rule, int depth) {
+        fire(rule, depth, null);
+    }
+
+    /** @param conditionTime koşulların değerlendirileceği saat; null ise şimdiki simüle saat */
+    private void fire(Rule rule, int depth, LocalTime conditionTime) {
         Instant now = clock.now();
         Rule current = rules.stream().filter(r -> r.id() == rule.id()).findFirst().orElse(rule);
         if (current.lastFiredAt() != null && current.lastFiredAt().plusSeconds(current.cooldownSeconds()).isAfter(now)) {
@@ -177,7 +182,8 @@ public class AutomationEngine {
         ConditionEvaluator.Lookup lookup = new ConditionEvaluator.Lookup(
                 id -> home.get(id).map(Device::state).orElse(null),
                 id -> home.sensor(id).map(Sensor::value).orElse(null));
-        if (!ConditionEvaluator.allMatch(current.conditions(), lookup, now.atZone(ZONE).toLocalTime())) {
+        if (!ConditionEvaluator.allMatch(current.conditions(), lookup,
+                conditionTime != null ? conditionTime : now.atZone(ZONE).toLocalTime())) {
             return;
         }
 
