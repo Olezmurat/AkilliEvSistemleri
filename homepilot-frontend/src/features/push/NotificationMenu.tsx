@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Bell } from 'lucide-react'
 import { Popover } from '../../components/Popover'
 import { Segmented } from '../../components/Segmented'
+import { ApiError, UnauthorizedError } from '../../api/client'
 import type { PushLevel } from '../../api/types'
 import { usePush } from './usePush'
 
@@ -37,7 +38,12 @@ function NotificationPanel() {
     try {
       await action()
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : 'Bildirim ayarı değiştirilemedi')
+      // Sunucunun mesajı Türkçedir; tarayıcının push hataları (DOMException) İngilizce gelir.
+      setError(
+        e instanceof ApiError || e instanceof UnauthorizedError
+          ? e.message
+          : 'Bildirimler bu tarayıcıda açılamadı',
+      )
     } finally {
       setBusy(false)
     }

@@ -7,10 +7,6 @@ localhost {
 
 	encode @rest zstd gzip
 
-	# Service worker ve tema betiği her açılışta yeniden denetlensin (güncelleme gecikmesin)
-	header /sw.js Cache-Control "no-cache"
-	header /theme-init.js Cache-Control "no-cache"
-
 	reverse_proxy @stream 127.0.0.1:8080 {
 		flush_interval -1
 	}

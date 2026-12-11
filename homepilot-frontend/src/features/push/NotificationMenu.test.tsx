@@ -130,6 +130,24 @@ describe('NotificationMenu', () => {
     expect(env.subscribe).not.toHaveBeenCalled()
   })
 
+  it('browserSubscribeErrorIsShownInTurkish', async () => {
+    const env = installPushEnv()
+    env.subscribe.mockRejectedValueOnce(
+      new DOMException('Registration failed - permission denied', 'NotAllowedError'),
+    )
+    mockApi({
+      'GET /push/config': () => jsonResponse(200, { enabled: true, publicKey: PUBLIC_KEY }),
+      'GET /push/subscriptions': () => jsonResponse(200, []),
+    })
+    renderWithProviders(<NotificationMenu />)
+    await openMenu()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Bildirimleri aç' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Bildirimler bu tarayıcıda açılamadı')
+    expect(screen.queryByText(/Registration failed/)).not.toBeInTheDocument()
+  })
+
   it('explainsIosHomeScreenRequirement', async () => {
     installPushEnv({
       push: false,
