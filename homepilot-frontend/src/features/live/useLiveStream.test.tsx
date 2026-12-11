@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, screen } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useLiveStream } from './useLiveStream'
@@ -7,6 +7,7 @@ import { ROOMS_KEY } from '../devices/useRooms'
 import { SENSORS_KEY } from '../sensors/useSensors'
 import { SIMULATION_KEY } from '../sensors/useSimulation'
 import { createQueryClient } from '../../queryClient'
+import { ToastProvider } from '../../components/Toaster'
 import { light, rooms, salonTemp } from '../../test/fixtures'
 import type { Room, Sensor, SimulationStatus } from '../../api/types'
 
@@ -50,7 +51,9 @@ function setup() {
   )
   client.setQueryData(SENSORS_KEY, [salonTemp])
   const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    <QueryClientProvider client={client}>
+      <ToastProvider>{children}</ToastProvider>
+    </QueryClientProvider>
   )
   const hook = renderHook(() => useLiveStream(), { wrapper })
   const version = () => client.getQueryData<Room[]>(ROOMS_KEY)![0].devices[0].version
@@ -123,6 +126,33 @@ describe('useLiveStream', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ROOMS_KEY })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: SENSORS_KEY })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: SIMULATION_KEY })
+  })
+
+  it('showsAutomationFiredToast', () => {
+    const { es } = setup()
+    act(() => es.open())
+
+    act(() =>
+      es.emit('automation.fired', {
+        ruleId: 3,
+        ruleName: 'Kapı açıldı',
+        firedAt: '2026-12-11T10:00:00Z',
+        message: 'Giriş kapısı açıldı',
+        level: 'WARNING',
+      }),
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('Giriş kapısı açıldı')
+
+    act(() =>
+      es.emit('automation.fired', {
+        ruleId: 4,
+        ruleName: 'Koridor',
+        firedAt: '2026-12-11T10:00:00Z',
+        message: null,
+        level: null,
+      }),
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('‘Koridor’ otomasyonu çalıştı')
   })
 
   it('reconnectsAndChecksSessionWhenStreamIsClosed', () => {

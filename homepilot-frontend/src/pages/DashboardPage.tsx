@@ -2,6 +2,7 @@ import { Header } from '../components/Header'
 import { DeviceCard } from '../features/devices/DeviceCard'
 import { useRooms } from '../features/devices/useRooms'
 import { useLiveStream } from '../features/live/useLiveStream'
+import { SceneBar } from '../features/scenes/SceneBar'
 import { HouseSummary } from '../features/sensors/HouseSummary'
 import { SensorChips } from '../features/sensors/SensorChips'
 
@@ -14,6 +15,7 @@ export function DashboardPage() {
       <Header />
       <main className="mx-auto max-w-6xl space-y-8 px-4 py-6">
         <HouseSummary />
+        <SceneBar />
         {isPending && <p className="text-slate-500">Ev yükleniyor…</p>}
         {isError && (
           <div role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">

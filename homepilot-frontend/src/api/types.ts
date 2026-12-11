@@ -72,6 +72,37 @@ export interface Room {
   sensors: Sensor[]
 }
 
+export interface SceneCommand {
+  type: 'DEVICE_COMMAND'
+  deviceId: number
+  action: CommandAction
+  value?: boolean | number | string
+}
+
+export interface Scene {
+  id: number
+  name: string
+  sortOrder: number
+  actions: SceneCommand[]
+}
+
+export interface SceneRunResult {
+  sceneId: number
+  applied: Device[]
+  failed: { deviceId: number; message: string }[]
+}
+
+export type NotifyLevel = 'INFO' | 'WARNING'
+
+/** SSE automation.fired: kural çalıştı. message/level yalnızca bildirim aksiyonunda dolu. */
+export interface AutomationFired {
+  ruleId: number
+  ruleName: string
+  firedAt: string
+  message: string | null
+  level: NotifyLevel | null
+}
+
 export type CommandAction =
   'SET_POWER' | 'SET_BRIGHTNESS' | 'SET_MODE' | 'SET_TARGET_TEMP' | 'SET_POSITION' | 'LOCK' | 'UNLOCK'
 
