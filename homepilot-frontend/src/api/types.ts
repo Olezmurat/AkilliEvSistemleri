@@ -111,3 +111,37 @@ export interface DeviceCommand {
   action: CommandAction
   value?: boolean | number | string
 }
+
+export type Op = 'GT' | 'LT'
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY'
+export type JsonValue = boolean | number | string
+
+export type Trigger =
+  | { type: 'SENSOR_THRESHOLD'; sensorId: number; op: Op; value: number }
+  | { type: 'DEVICE_STATE'; deviceId: number; field: string; value: JsonValue }
+  | { type: 'TIME'; at: string; days?: DayOfWeek[] | null }
+
+export type Condition =
+  | { type: 'TIME_RANGE'; from: string; to: string }
+  | { type: 'DEVICE_STATE'; deviceId: number; field: string; value: JsonValue }
+  | { type: 'SENSOR_COMPARE'; sensorId: number; op: Op; value: number }
+
+export type RuleAction =
+  | SceneCommand
+  | { type: 'RUN_SCENE'; sceneId: number }
+  | { type: 'NOTIFY'; message: string; level: NotifyLevel }
+
+export interface RuleInput {
+  name: string
+  enabled: boolean
+  trigger: Trigger
+  conditions: Condition[]
+  actions: RuleAction[]
+  cooldownSeconds: number
+}
+
+export interface Rule extends RuleInput {
+  id: number
+  /** simüle zaman */
+  lastFiredAt: string | null
+}

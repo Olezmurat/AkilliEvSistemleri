@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage'
 
 // Grafik kütüphanesi büyük: yalnızca grafik sayfası açılınca indirilir.
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
+const AutomationsPage = lazy(() => import('./pages/AutomationsPage'))
 
 export function AppRoutes({ home = <DashboardPage /> }: { home?: ReactNode }) {
   return (
@@ -21,6 +22,16 @@ export function AppRoutes({ home = <DashboardPage /> }: { home?: ReactNode }) {
           <RequireAuth>
             <Suspense fallback={<p className="p-6 text-slate-500">Yükleniyor…</p>}>
               <HistoryPage />
+            </Suspense>
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/otomasyonlar"
+        element={
+          <RequireAuth>
+            <Suspense fallback={<p className="p-6 text-slate-500">Yükleniyor…</p>}>
+              <AutomationsPage />
             </Suspense>
           </RequireAuth>
         }
