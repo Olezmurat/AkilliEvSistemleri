@@ -57,6 +57,20 @@ sudo install -d -m 750 -o root -g homepilot /etc/homepilot
 
 ## 3. Ortam dosyası
 
+Önce kurulum dosyalarını kendi bilgisayarınızdan (deponun kök klasöründen) sunucuya kopyalayın. Bu ve sonraki adımlardaki `sudo cp` komutları sunucuda bu klasörün içinde çalıştırılır:
+
+```bash
+ssh sunucu mkdir -p /tmp/homepilot-deploy
+scp .env.example deploy/homepilot.service deploy/Caddyfile sunucu:/tmp/homepilot-deploy/
+```
+
+Sunucuda:
+
+```bash
+cd /tmp/homepilot-deploy
+```
+
+
 `.env.example`'ı `/etc/homepilot/homepilot.env` olarak kopyalayıp gerçek değerlerle doldurun:
 
 ```bash
