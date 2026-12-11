@@ -26,6 +26,7 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -78,6 +79,7 @@ public class SimulationTicker {
     private volatile SimulationSettings settings =
             new SimulationSettings(1, false, OutdoorProfile.BAHAR);
     private volatile Rng rng = Rng.system();
+    private volatile boolean scripted;
     private final Timer tickTimer;
 
     public SimulationTicker(
@@ -175,6 +177,63 @@ public class SimulationTicker {
         });
     }
 
+    /**
+     * Saati şimdiki simüle saatten kesin sonraki ilk {@code at} anına (İstanbul) alır. Saat asla
+     * geri gitmez; arada okuma kaydı yazılmaz.
+     */
+    public Instant jumpForwardTo(LocalTime at) throws Exception {
+        return onEngine(() -> {
+            Instant now = clock.now();
+            ZonedDateTime local = now.atZone(ZONE);
+            ZonedDateTime target = local.toLocalDate().atTime(at).atZone(ZONE);
+            if (!target.toInstant().isAfter(now)) {
+                target = target.plusDays(1);
+            }
+            Instant t = target.toInstant();
+            if (t.isBefore(now)) {
+                throw new IllegalStateException("Simüle saat geri alınamaz");
+            }
+            readings.upsert(aggregator.drain());
+            clock.set(t);
+            settingsRepository.saveSimTime(t);
+            bus.publish(new SimulationUpdatedEvent(status()));
+            return t;
+        });
+    }
+
+    /** Duraklatılmış olsa bile tam bir adım koşar ve saati {@code dt} ilerletir (sunum modu). */
+    public void stepOnce(Duration dt) throws Exception {
+        onEngine(() -> {
+            tickTimer.record(() -> runTickBody(dt));
+            return null;
+        });
+    }
+
+    /** Sensörün gerçek ve yayınlanan değerini hemen değiştirir (sunum modu). */
+    public void setSensorValue(long sensorId, double value) throws Exception {
+        onEngine(() -> {
+            Sensor sensor =
+                    home.sensor(sensorId)
+                            .orElseThrow(() -> new IllegalArgumentException("Sensör yok"));
+            trueValues.put(sensorId, value);
+            Sensor updated = sensor.withValue(round(sensor.type(), value), clock.now());
+            sensors.updateValues(List.of(updated));
+            home.putSensor(updated);
+            bus.publish(new SensorUpdatedEvent(SensorDto.from(updated)));
+            return null;
+        });
+    }
+
+    /** {@code true} iken hareket ve kapı/pencere sensörlerini yalnızca senaryo değiştirir. */
+    public void setScripted(boolean scripted) {
+        this.scripted = scripted;
+    }
+
+    /** Bir işi motor iş parçacığında çalıştırır ve sonucunu bekler (sunum modu). */
+    public <T> T runOnEngine(java.util.concurrent.Callable<T> task) throws Exception {
+        return onEngine(task);
+    }
+
     /** Testler için: rastgelelik kaynağını değiştirir. */
     public void setRng(Rng rng) {
         this.rng = rng;
@@ -182,7 +241,7 @@ public class SimulationTicker {
 
     /** Yalnızca motor iş parçacığında çalışır. */
     void tick() {
-        tickTimer.record(this::runTickBody);
+        tickTimer.record(() -> runTickBody());
     }
 
     private void runTickBody() {
@@ -190,7 +249,11 @@ public class SimulationTicker {
         if (s.paused()) {
             return;
         }
-        Duration dt = TICK.multipliedBy(s.speed());
+        runTickBody(TICK.multipliedBy(s.speed()));
+    }
+
+    private void runTickBody(Duration dt) {
+        SimulationSettings s = settings;
         clock.advance(dt);
         Instant now = clock.now();
         ZonedDateTime local = now.atZone(ZONE);
@@ -208,7 +271,12 @@ public class SimulationTicker {
             boolean open = trueValues.getOrDefault(sensor.id(), 0.0) >= 0.5;
             Optional<Device> lock = deviceInRoom(devices, sensor.roomId(), DeviceType.LOCK);
             boolean nowOpen;
-            if (lock.isPresent()) {
+            if (scripted) {
+                nowOpen = open;
+                if (open && lock.isEmpty()) {
+                    windowOpenByRoom.put(sensor.roomId(), true);
+                }
+            } else if (lock.isPresent()) {
                 nowOpen =
                         OccupancyModel.nextEntranceDoor(
                                 open, lock.get().state().path("locked").asBoolean(true), rng);
@@ -259,7 +327,9 @@ public class SimulationTicker {
                 case MOTION ->
                         next.put(
                                 sensor.id(),
-                                OccupancyModel.motion(local.getHour(), rng) ? 1.0 : 0.0);
+                                scripted
+                                        ? trueValues.getOrDefault(sensor.id(), 0.0)
+                                        : OccupancyModel.motion(local.getHour(), rng) ? 1.0 : 0.0);
                 case ENERGY -> next.put(sensor.id(), EnergyModel.totalWatts(devices, roomTemps));
                 default -> {}
             }
