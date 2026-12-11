@@ -41,3 +41,6 @@ homepilot:
   admin:
     username: ${HOMEPILOT_ADMIN_USERNAME:}
     password: ${HOMEPILOT_ADMIN_PASSWORD:}
+
+  simulation:
+    tick-ms: 5000

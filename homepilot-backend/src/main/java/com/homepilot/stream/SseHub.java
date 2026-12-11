@@ -2,6 +2,8 @@ package com.homepilot.stream;
 
 import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.EventBus;
+import com.homepilot.event.SensorUpdatedEvent;
+import com.homepilot.event.SimulationUpdatedEvent;
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -33,8 +35,11 @@ public class SseHub {
     SseHub(EventBus bus, Executor sender) {
         this.sender = sender;
         bus.subscribe(event -> {
-            if (event instanceof DeviceUpdatedEvent e) {
-                broadcast("device.updated", e.device());
+            switch (event) {
+                case DeviceUpdatedEvent e -> broadcast("device.updated", e.device());
+                case SensorUpdatedEvent e -> broadcast("sensor.updated", e.sensor());
+                case SimulationUpdatedEvent e -> broadcast("simulation.updated", e.status());
+                default -> { }
             }
         });
     }
