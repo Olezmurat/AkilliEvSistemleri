@@ -8,7 +8,10 @@ import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.EventBus;
 import com.homepilot.simulation.HomeState;
 import com.homepilot.simulation.SimulationEngine;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,7 @@ public class DeviceCommandService {
     private final DeviceEventRepository events;
     private final EventBus bus;
     private final TransactionTemplate tx;
+    private final MeterRegistry meters;
 
     public DeviceCommandService(
             SimulationEngine engine,
@@ -33,7 +37,13 @@ public class DeviceCommandService {
             DeviceRepository devices,
             DeviceEventRepository events,
             EventBus bus,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            MeterRegistry meters) {
+        this.meters = meters;
+        // Etiketler önceden kaydedilir: hiç komut gelmemiş olsa da metrik listede görünsün.
+        for (ActorType actor : List.of(ActorType.USER, ActorType.AUTOMATION, ActorType.SCENE)) {
+            commandTimer(actor);
+        }
         this.engine = engine;
         this.home = home;
         this.validator = validator;
@@ -62,6 +72,23 @@ public class DeviceCommandService {
      * motor iş parçacığında çağrılmalıdır (sahneler ve otomasyonlar buradan çağırır).
      */
     public DeviceDto applyOnEngine(
+            long deviceId, CommandRequest cmd, ActorType actorType, Long actorId) {
+        Timer.Sample sample = Timer.start(meters);
+        try {
+            return applyAndRecord(deviceId, cmd, actorType, actorId);
+        } finally {
+            sample.stop(commandTimer(actorType));
+        }
+    }
+
+    private Timer commandTimer(ActorType actor) {
+        return Timer.builder("homepilot.device.command")
+                .description("Bir cihaz komutunun motor içindeki süresi")
+                .tag("actor", actor.name())
+                .register(meters);
+    }
+
+    private DeviceDto applyAndRecord(
             long deviceId, CommandRequest cmd, ActorType actorType, Long actorId) {
         Device current =
                 home.get(deviceId).orElseThrow(() -> new NotFoundException("Cihaz bulunamadı"));

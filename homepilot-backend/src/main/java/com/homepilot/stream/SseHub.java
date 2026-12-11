@@ -71,7 +71,7 @@ public class SseHub {
         sendAll(() -> SseEmitter.event().comment("ping"));
     }
 
-    int connectionCount() {
+    public int connectionCount() {
         return emitters.size();
     }
 

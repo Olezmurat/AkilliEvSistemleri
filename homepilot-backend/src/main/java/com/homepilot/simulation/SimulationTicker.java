@@ -19,6 +19,8 @@ import com.homepilot.simulation.model.OutdoorModel;
 import com.homepilot.simulation.model.Rng;
 import com.homepilot.simulation.model.RoomClimateModel;
 import com.homepilot.simulation.model.RoomClimateModel.ThermostatSetting;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
@@ -74,6 +76,7 @@ public class SimulationTicker {
     private Set<Long> bathroomIds = Set.of();
     private volatile SimulationSettings settings = new SimulationSettings(1, false);
     private volatile Rng rng = Rng.system();
+    private final Timer tickTimer;
 
     public SimulationTicker(
             SimulationEngine engine,
@@ -84,7 +87,12 @@ public class SimulationTicker {
             SensorReadingRepository readings,
             RoomRepository rooms,
             EventBus bus,
-            @Value("${homepilot.simulation.tick-ms:5000}") long tickMs) {
+            @Value("${homepilot.simulation.tick-ms:5000}") long tickMs,
+            MeterRegistry meters) {
+        this.tickTimer =
+                Timer.builder("homepilot.simulation.tick")
+                        .description("Bir simülasyon adımının süresi")
+                        .register(meters);
         this.engine = engine;
         this.home = home;
         this.clock = clock;
@@ -172,6 +180,10 @@ public class SimulationTicker {
 
     /** Yalnızca motor iş parçacığında çalışır. */
     void tick() {
+        tickTimer.record(this::runTickBody);
+    }
+
+    private void runTickBody() {
         SimulationSettings s = settings;
         if (s.paused()) {
             return;
