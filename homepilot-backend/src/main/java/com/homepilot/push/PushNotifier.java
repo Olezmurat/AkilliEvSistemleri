@@ -9,10 +9,12 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,9 @@ public class PushNotifier implements AutoCloseable {
      */
     static final Duration MIN_INTERVAL = Duration.ofSeconds(60);
 
+    /** Bekleyen gönderim sınırı; dolarsa yeni bildirim kuyruğa alınmaz, uyarı loglanır. */
+    static final int QUEUE_LIMIT = 100;
+
     private static final Logger log = LoggerFactory.getLogger(PushNotifier.class);
 
     private final PushSubscriptionRepository repo;
@@ -50,13 +55,21 @@ public class PushNotifier implements AutoCloseable {
     @Autowired
     public PushNotifier(
             EventBus bus, PushSubscriptionRepository repo, Optional<PushSender> sender) {
-        this(
-                bus,
-                repo,
-                sender,
-                Clock.systemUTC(),
-                Executors.newSingleThreadExecutor(
-                        Thread.ofVirtual().name("push-sender").factory()));
+        this(bus, repo, sender, Clock.systemUTC(), newSenderExecutor());
+    }
+
+    static ExecutorService newSenderExecutor() {
+        return new ThreadPoolExecutor(
+                1,
+                1,
+                0,
+                TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(QUEUE_LIMIT),
+                Thread.ofVirtual().name("push-sender").factory());
+    }
+
+    synchronized int trackedRules() {
+        return lastPushByRule.size();
     }
 
     PushNotifier(
@@ -95,6 +108,7 @@ public class PushNotifier implements AutoCloseable {
             return true;
         }
         Instant now = clock.instant();
+        forgetExpired(now);
         Instant last = lastPushByRule.get(e.ruleId());
         if (last != null && Duration.between(last, now).compareTo(MIN_INTERVAL) < 0) {
             return false;
@@ -102,6 +116,20 @@ public class PushNotifier implements AutoCloseable {
         lastPushByRule.put(e.ruleId(), now);
         lastFiringByRule.put(e.ruleId(), e.firedAt());
         return true;
+    }
+
+    /** Süresi dolan kurallar sınıra etki etmez; silinen kurallar bellekte birikmesin. */
+    private void forgetExpired(Instant now) {
+        lastPushByRule
+                .entrySet()
+                .removeIf(en -> {
+                    boolean expired =
+                            Duration.between(en.getValue(), now).compareTo(MIN_INTERVAL) >= 0;
+                    if (expired) {
+                        lastFiringByRule.remove(en.getKey());
+                    }
+                    return expired;
+                });
     }
 
     private void deliver(PushMessage msg) {

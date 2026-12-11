@@ -3,12 +3,16 @@
 const OFFLINE_CACHE = 'homepilot-offline-v1'
 const OFFLINE_URL = '/offline.html'
 const ICON = '/icons/icon-192.png'
+// Bağlantı yok sayfası ve içindeki marka işareti
+const PRECACHE = [OFFLINE_URL, '/favicon.svg']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(OFFLINE_CACHE)
-      .then((cache) => cache.add(OFFLINE_URL))
+      .then((cache) => cache.addAll(PRECACHE))
+      // Önbelleğe alınamasa da service worker kurulur; push bildirimleri buna bağlı değil.
+      .catch(() => {})
       .then(() => self.skipWaiting()),
   )
 })
@@ -69,7 +73,23 @@ self.addEventListener('notificationclick', (event) => {
   )
 })
 
+function offlineFallback() {
+  return new Response('Bağlantı yok', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+  })
+}
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.mode !== 'navigate') return
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE_URL)))
+  const { request } = event
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request).catch(() => caches.match(OFFLINE_URL).then((r) => r ?? offlineFallback())),
+    )
+    return
+  }
+  const path = new URL(request.url).pathname
+  if (request.method === 'GET' && path !== OFFLINE_URL && PRECACHE.includes(path)) {
+    event.respondWith(fetch(request).catch(() => caches.match(path).then((r) => r ?? offlineFallback())))
+  }
 })

@@ -206,6 +206,12 @@ class PushApiTest extends ApiTest {
     }
 
     @Test
+    void deleteWithoutBodyIs204() throws Exception {
+        mvc.perform(delete("/api/v1/push/subscriptions").session(loginAsMember()).with(csrf()))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void anonymousGets401() throws Exception {
         mvc.perform(get("/api/v1/push/config")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/push/subscriptions")).andExpect(status().isUnauthorized());
