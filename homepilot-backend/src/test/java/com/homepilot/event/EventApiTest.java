@@ -141,11 +141,20 @@ class EventApiTest extends ApiTest {
         long ruleId = id("automation_rules", "Kapı açıldı");
         events.insert(lamp, ActorType.USER, userId, "SET_POWER", BooleanNode.TRUE);
         events.insert(lamp, ActorType.AUTOMATION, ruleId, "SET_POWER", BooleanNode.FALSE);
+        long sceneId =
+                jdbc.sql(
+                                "insert into scenes (name, sort_order, actions) values ('Geçici sahne', 99, '[]') returning id")
+                        .query(Long.class)
+                        .single();
+        events.insert(lamp, ActorType.SCENE, sceneId, "SET_POWER", BooleanNode.TRUE);
         jdbc.sql("delete from users where id = :id").param("id", userId).update();
         jdbc.sql("delete from automation_rules where id = :id").param("id", ruleId).update();
+        jdbc.sql("delete from scenes where id = :id").param("id", sceneId).update();
 
         JsonNode items = page(loginAsOwner(), "").get("items");
-        assertThat(items).hasSize(2);
+        assertThat(items).hasSize(3);
+        assertThat(items.findValuesAsString("actorType"))
+                .containsExactly("SCENE", "AUTOMATION", "USER");
         items.forEach(e -> assertThat(e.get("actorName").isNull()).isTrue());
     }
 
