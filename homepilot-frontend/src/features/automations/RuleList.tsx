@@ -66,10 +66,7 @@ export function RuleList({
                   </button>
                 </>
               ) : (
-                <span
-                  className={`flex items-center gap-2 text-sm ${rule.enabled ? 'text-neutral-900' : 'text-neutral-500'}`}
-                >
-                  {rule.enabled && <span className="lamp-dot" aria-hidden />}
+                <span className={`text-sm ${rule.enabled ? 'text-neutral-900' : 'text-neutral-500'}`}>
                   {rule.enabled ? 'Açık' : 'Kapalı'}
                 </span>
               )}
