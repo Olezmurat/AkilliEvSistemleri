@@ -1,5 +1,6 @@
 package com.homepilot.user;
 
+import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,12 +32,12 @@ public class UserController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UserDto create(@RequestBody UserRequests.Create req) {
+    public UserDto create(@Valid @RequestBody UserRequests.Create req) {
         return service.create(req);
     }
 
     @PutMapping("/{id}")
-    public UserDto update(@PathVariable long id, @RequestBody UserRequests.Update req) {
+    public UserDto update(@PathVariable long id, @Valid @RequestBody UserRequests.Update req) {
         return service.update(id, req);
     }
 

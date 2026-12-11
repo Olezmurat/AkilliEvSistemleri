@@ -334,4 +334,33 @@ class UserApiTest extends ApiTest {
                                 .formatted(limit))
                 .andExpect(status().isCreated());
     }
+
+    @Test
+    void missingRoleOrEnabledIs400AndChangesNothing() throws Exception {
+        resetUsers();
+        MockHttpSession owner = loginAsOwner();
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"rolsuz","displayName":"X","password":"sifre-12345"}\
+                        """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Rol seçilmeli"));
+        long id = createUser(owner, "durumsuz", "MEMBER");
+        send(
+                        put("/api/v1/users/" + id),
+                        owner,
+                        """
+                        {"displayName":"X","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Hesap durumu belirtilmeli"));
+        assertThat(
+                        jdbc.sql("select enabled from users where id = :id")
+                                .param("id", id)
+                                .query(Boolean.class)
+                                .single())
+                .isTrue();
+    }
 }

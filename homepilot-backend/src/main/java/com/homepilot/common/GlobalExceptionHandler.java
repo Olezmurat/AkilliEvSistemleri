@@ -1,6 +1,5 @@
 package com.homepilot.common;
 
-import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -25,11 +24,27 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ProblemDetail> handleValidation(MethodArgumentNotValidException e) {
-        String fields =
-                e.getBindingResult().getFieldErrors().stream()
-                        .map(f -> f.getField() + ": " + f.getDefaultMessage())
-                        .collect(Collectors.joining(", "));
-        return problem(HttpStatus.BAD_REQUEST, "Geçersiz istek: " + fields);
+        // Kendi Türkçe mesajı olan kısıtlar olduğu gibi, varsayılan mesajlılar alan adıyla
+        // gösterilir.
+        boolean anyDefault = false;
+        java.util.LinkedHashSet<String> parts = new java.util.LinkedHashSet<>();
+        for (var f : e.getBindingResult().getFieldErrors()) {
+            if (customMessage(f)) {
+                parts.add(f.getDefaultMessage());
+            } else {
+                anyDefault = true;
+                parts.add(f.getField() + ": " + f.getDefaultMessage());
+            }
+        }
+        String detail = String.join("; ", parts);
+        return problem(HttpStatus.BAD_REQUEST, anyDefault ? "Geçersiz istek: " + detail : detail);
+    }
+
+    private static boolean customMessage(org.springframework.validation.FieldError f) {
+        return f.contains(jakarta.validation.ConstraintViolation.class)
+                && !f.unwrap(jakarta.validation.ConstraintViolation.class)
+                        .getMessageTemplate()
+                        .startsWith("{");
     }
 
     @ExceptionHandler({
