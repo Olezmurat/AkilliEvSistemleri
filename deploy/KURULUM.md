@@ -70,7 +70,6 @@ Sunucuda:
 cd /tmp/homepilot-deploy
 ```
 
-
 `.env.example`'ı `/etc/homepilot/homepilot.env` olarak kopyalayıp gerçek değerlerle doldurun:
 
 ```bash
