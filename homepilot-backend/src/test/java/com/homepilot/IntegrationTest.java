@@ -32,6 +32,7 @@ public abstract class IntegrationTest {
     @Autowired AdminBootstrap adminBootstrap;
     @Autowired LoginAttemptLimiter limiter;
     @Autowired com.homepilot.simulation.SimulationTicker ticker;
+    @Autowired com.homepilot.automation.AutomationEngine automationEngine;
 
     @BeforeEach
     void resetDatabaseOncePerClass() throws Exception {
@@ -40,6 +41,7 @@ public abstract class IntegrationTest {
             flyway.migrate();
             homeState.load();
             ticker.reset();
+            automationEngine.reload();
             adminBootstrap.run(null);
             limiter.reset(ApiTest.ADMIN);
         }

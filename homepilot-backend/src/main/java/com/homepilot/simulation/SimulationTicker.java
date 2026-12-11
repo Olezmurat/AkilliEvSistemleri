@@ -4,6 +4,7 @@ import com.homepilot.device.Device;
 import com.homepilot.device.DeviceType;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
+import com.homepilot.event.SimulationTickedEvent;
 import com.homepilot.event.SimulationUpdatedEvent;
 import com.homepilot.room.RoomRepository;
 import com.homepilot.sensor.Sensor;
@@ -147,7 +148,8 @@ public class SimulationTicker {
         });
     }
 
-    void setRng(Rng rng) {
+    /** Testler için: rastgelelik kaynağını değiştirir. */
+    public void setRng(Rng rng) {
         this.rng = rng;
     }
 
@@ -235,8 +237,9 @@ public class SimulationTicker {
             home.putSensor(sensor);
             bus.publish(new SensorUpdatedEvent(SensorDto.from(sensor)));
         }
-        // İstemcilerdeki simüle saat her adımda ilerlesin.
+        // İstemcilerdeki simüle saat her adımda ilerlesin; saat tetikleyicileri bu aralığa bakar.
         bus.publish(new SimulationUpdatedEvent(status()));
+        bus.publish(new SimulationTickedEvent(now.minus(dt), now));
     }
 
     @PreDestroy
