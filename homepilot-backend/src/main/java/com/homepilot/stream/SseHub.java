@@ -5,14 +5,18 @@ import com.homepilot.event.DeviceUpdatedEvent;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
 import com.homepilot.event.SimulationUpdatedEvent;
+import com.homepilot.user.UserAccessRevoked;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter.SseEventBuilder;
 
@@ -26,6 +30,10 @@ public class SseHub {
     static final long HEARTBEAT_MS = 20_000;
 
     private final List<SseEmitter> emitters = new CopyOnWriteArrayList<>();
+
+    /** Her bağlantının sahibi olan kullanıcı; erişimi kaldırılınca bağlantıları kapatılır. */
+    private final Map<SseEmitter, Long> owners = new ConcurrentHashMap<>();
+
     private final Executor sender;
 
     @Autowired
@@ -48,18 +56,39 @@ public class SseHub {
         });
     }
 
-    public SseEmitter register() {
+    public SseEmitter register(long userId) {
         SseEmitter emitter =
                 new SseEmitter(0L); // zaman aşımı yok; heartbeat bağlantıyı canlı tutar
-        add(emitter);
+        add(emitter, userId);
         return emitter;
     }
 
     void add(SseEmitter emitter) {
+        add(emitter, -1);
+    }
+
+    void add(SseEmitter emitter, long userId) {
         emitters.add(emitter);
-        emitter.onCompletion(() -> emitters.remove(emitter));
-        emitter.onTimeout(() -> emitters.remove(emitter));
-        emitter.onError(t -> emitters.remove(emitter));
+        owners.put(emitter, userId);
+        emitter.onCompletion(() -> forget(emitter));
+        emitter.onTimeout(() -> forget(emitter));
+        emitter.onError(t -> forget(emitter));
+    }
+
+    private void forget(SseEmitter emitter) {
+        emitters.remove(emitter);
+        owners.remove(emitter);
+    }
+
+    /** Kapatılan veya silinen kullanıcının açık akışlarını, işlem kaydedildikten sonra bitirir. */
+    @TransactionalEventListener(fallbackExecution = true)
+    public void onAccessRevoked(UserAccessRevoked revoked) {
+        for (SseEmitter emitter : emitters) {
+            if (owners.getOrDefault(emitter, -1L) == revoked.userId()) {
+                forget(emitter);
+                emitter.complete();
+            }
+        }
     }
 
     public void broadcast(String eventName, Object data) {
@@ -81,7 +110,7 @@ public class SseHub {
                 try {
                     emitter.send(event.get());
                 } catch (IOException | IllegalStateException e) {
-                    emitters.remove(emitter);
+                    forget(emitter);
                     emitter.completeWithError(e);
                 }
             }

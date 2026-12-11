@@ -5,6 +5,7 @@ import com.homepilot.common.ApiException.ConflictException;
 import com.homepilot.common.ApiException.NotFoundException;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,10 +30,13 @@ public class UserService {
 
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final ApplicationEventPublisher publisher;
 
-    public UserService(UserRepository users, PasswordEncoder encoder) {
+    public UserService(
+            UserRepository users, PasswordEncoder encoder, ApplicationEventPublisher publisher) {
         this.users = users;
         this.encoder = encoder;
+        this.publisher = publisher;
     }
 
     public List<UserDto> list() {
@@ -73,6 +77,9 @@ public class UserService {
         if (!users.update(id, displayName, role, req.enabled(), hash)) {
             throw new NotFoundException(NOT_FOUND_MSG);
         }
+        if (!req.enabled()) {
+            publisher.publishEvent(new UserAccessRevoked(id));
+        }
         return find(id);
     }
 
@@ -82,6 +89,7 @@ public class UserService {
         if (!users.delete(id)) {
             throw new NotFoundException(NOT_FOUND_MSG);
         }
+        publisher.publishEvent(new UserAccessRevoked(id));
     }
 
     /**
