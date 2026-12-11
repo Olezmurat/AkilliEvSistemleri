@@ -5,6 +5,7 @@ import type { User } from '../api/types'
 import { Header } from '../components/Header'
 import { useMe } from '../features/auth/useMe'
 import { SimulationSettings } from '../features/settings/SimulationSettings'
+import { StartDemoButton } from '../features/demo/StartDemoButton'
 import { UserForm } from '../features/settings/UserForm'
 import { UserList } from '../features/settings/UserList'
 import { useUsers } from '../features/settings/useUsers'
@@ -30,6 +31,7 @@ export default function SettingsPage() {
           </h2>
           <div className="rounded-xl border border-neutral-900/8 bg-white px-6">
             <SimulationSettings />
+            <StartDemoButton />
           </div>
         </section>
 

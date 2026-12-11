@@ -128,6 +128,15 @@ describe('useLiveStream', () => {
     expect(client.getQueryData(SIMULATION_KEY)).toEqual(status)
   })
 
+  it('demoEventRefreshesReadings', () => {
+    const { es, client } = setup()
+    const demo = { active: true, step: 4, running: false, steps: [] }
+    client.setQueryData(['readings', 1, '1h'], [])
+    act(() => es.emit('demo.updated', demo))
+    expect(client.getQueryData(['demo'])).toEqual(demo)
+    expect(client.getQueryState(['readings', 1, '1h'])?.isInvalidated).toBe(true)
+  })
+
   it('refetchesAllOnReopen', () => {
     const { es, client } = setup()
     const invalidate = vi.spyOn(client, 'invalidateQueries')
