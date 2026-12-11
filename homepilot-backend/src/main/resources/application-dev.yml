@@ -1,0 +1,5 @@
+# Yalnızca lokal geliştirme: varsayılan admin hesabı (prod'da ortam değişkeni zorunlu)
+homepilot:
+  admin:
+    username: ${HOMEPILOT_ADMIN_USERNAME:admin}
+    password: ${HOMEPILOT_ADMIN_PASSWORD:evsahibi123}

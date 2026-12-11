@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/homepilot_test}
+  flyway:
+    clean-disabled: false
+
+homepilot:
+  admin:
+    username: admin
+    password: admin-pass-123

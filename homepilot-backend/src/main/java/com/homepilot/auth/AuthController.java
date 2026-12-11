@@ -1,0 +1,93 @@
+package com.homepilot.auth;
+
+import com.homepilot.common.ApiException.TooManyRequestsException;
+import com.homepilot.common.ApiException.UnauthorizedException;
+import com.homepilot.user.User;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/auth")
+public class AuthController {
+
+    public record LoginRequest(@NotBlank @Size(max = 50) String username, @NotBlank @Size(max = 200) String password) {}
+
+    public record MeResponse(long id, String username, String displayName, String role) {
+        static MeResponse of(User u) {
+            return new MeResponse(u.id(), u.username(), u.displayName(), u.role().name());
+        }
+    }
+
+    private final AuthenticationManager authenticationManager;
+    private final SecurityContextRepository contextRepository;
+    private final CsrfTokenRepository csrfRepository;
+    private final LoginAttemptLimiter limiter;
+
+    public AuthController(AuthenticationManager authenticationManager, SecurityContextRepository contextRepository,
+                          CsrfTokenRepository csrfRepository, LoginAttemptLimiter limiter) {
+        this.authenticationManager = authenticationManager;
+        this.contextRepository = contextRepository;
+        this.csrfRepository = csrfRepository;
+        this.limiter = limiter;
+    }
+
+    @PostMapping("/login")
+    public MeResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request, HttpServletResponse response) {
+        if (limiter.isBlocked(req.username())) {
+            throw new TooManyRequestsException("Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.");
+        }
+        Authentication auth;
+        try {
+            auth = authenticationManager.authenticate(
+                    UsernamePasswordAuthenticationToken.unauthenticated(req.username(), req.password()));
+        } catch (AuthenticationException e) {
+            limiter.recordFailure(req.username());
+            throw new UnauthorizedException("Kullanıcı adı veya şifre hatalı");
+        }
+        limiter.reset(req.username());
+
+        // Oturum sabitleme (session fixation) ve CSRF token sabitlemesine karşı: oturum kimliğini ve token'ı yenile.
+        if (request.getSession(false) != null) {
+            request.changeSessionId();
+        }
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(auth);
+        SecurityContextHolder.setContext(context);
+        contextRepository.saveContext(context, request, response);
+        CsrfToken fresh = csrfRepository.generateToken(request);
+        csrfRepository.saveToken(fresh, request, response);
+
+        return MeResponse.of((User) auth.getPrincipal());
+    }
+
+    @GetMapping("/me")
+    public MeResponse me(@AuthenticationPrincipal User user) {
+        return MeResponse.of(user);
+    }
+
+    /** SPA'nın XSRF-TOKEN çerezini almasını sağlar. */
+    @GetMapping("/csrf")
+    public ResponseEntity<Void> csrf(CsrfToken token) {
+        token.getToken(); // ertelenmiş token'ı yükleyip çereze yazdırır
+        return ResponseEntity.noContent().build();
+    }
+}
