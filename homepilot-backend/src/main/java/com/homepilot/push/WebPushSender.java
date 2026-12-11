@@ -1,22 +1,34 @@
 package com.homepilot.push;
 
 import com.homepilot.automation.model.Action;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.security.GeneralSecurityException;
 import java.security.Security;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.PushService;
 import nl.martijndwars.webpush.Urgency;
-import org.apache.http.HttpResponse;
+import org.apache.http.Header;
+import org.apache.http.HttpEntity;
+import org.apache.http.client.methods.HttpPost;
+import org.apache.http.util.EntityUtils;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@code nl.martijndwars:web-push} ile VAPID imzalı, aes128gcm şifreli gönderim. */
-public class WebPushSender implements PushSender {
+/**
+ * VAPID imzalı, aes128gcm şifreli gönderim. İsteği {@code nl.martijndwars:web-push} hazırlar; JDK
+ * HttpClient zaman aşımıyla ve yönlendirme izlemeden gönderir. Yanıt vermeyen bir push servisi
+ * gönderim sırasını kilitlemez, yönlendirme sunucuyu başka bir adrese istek atmaya zorlayamaz.
+ */
+public class WebPushSender implements PushSender, AutoCloseable {
 
     static final int TTL_SECONDS = 3600;
 
@@ -29,9 +41,25 @@ public class WebPushSender implements PushSender {
         }
     }
 
+    /** JDK HttpClient'ın kendisinin belirlediği başlıklar; elle verilirse istek reddedilir. */
+    private static final Set<String> RESTRICTED =
+            Set.of("connection", "content-length", "expect", "host", "upgrade");
+
     private final PushService service;
+    private final HttpClient http;
+    private final Duration timeout;
 
     public WebPushSender(PushProperties props) {
+        this(props, Duration.ofSeconds(10));
+    }
+
+    WebPushSender(PushProperties props, Duration timeout) {
+        this.timeout = timeout;
+        this.http =
+                HttpClient.newBuilder()
+                        .connectTimeout(timeout)
+                        .followRedirects(HttpClient.Redirect.NEVER)
+                        .build();
         try {
             this.service = new PushService(props.publicKey(), props.privateKey(), props.subject());
         } catch (GeneralSecurityException e) {
@@ -54,8 +82,7 @@ public class WebPushSender implements PushSender {
                                             ? Urgency.HIGH
                                             : Urgency.NORMAL)
                             .build();
-            HttpResponse res = service.send(n, Encoding.AES128GCM);
-            int code = res.getStatusLine().getStatusCode();
+            int code = post(service.preparePost(n, Encoding.AES128GCM));
             if (code == 404 || code == 410) {
                 return Result.GONE;
             }
@@ -71,6 +98,34 @@ public class WebPushSender implements PushSender {
             log.warn("Push gönderilemedi ({}): {}", host(sub.endpoint()), e.toString());
             return Result.FAILED;
         }
+    }
+
+    private int post(HttpPost post) throws java.io.IOException, InterruptedException {
+        HttpEntity entity = post.getEntity();
+        HttpRequest.Builder req =
+                HttpRequest.newBuilder(post.getURI())
+                        .timeout(timeout)
+                        .POST(
+                                HttpRequest.BodyPublishers.ofByteArray(
+                                        entity == null
+                                                ? new byte[0]
+                                                : EntityUtils.toByteArray(entity)));
+        for (Header h : post.getAllHeaders()) {
+            if (!RESTRICTED.contains(h.getName().toLowerCase(java.util.Locale.ROOT))) {
+                req.header(h.getName(), h.getValue());
+            }
+        }
+        if (entity != null
+                && entity.getContentType() != null
+                && post.getFirstHeader("Content-Type") == null) {
+            req.header("Content-Type", entity.getContentType().getValue());
+        }
+        return http.send(req.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    @Override
+    public void close() {
+        http.close();
     }
 
     static byte[] payload(PushMessage msg) {

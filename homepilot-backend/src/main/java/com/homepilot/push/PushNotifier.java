@@ -10,11 +10,12 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
@@ -42,13 +43,20 @@ public class PushNotifier implements AutoCloseable {
     private final Map<Long, Instant> lastPushByRule = new HashMap<>();
     private final Map<Long, Instant> lastFiringByRule = new HashMap<>();
 
+    /**
+     * Gönderim yürütücüsü bean değildir: {@code Executor} türünde bir bean, Spring Boot'un
+     * varsayılan {@code applicationTaskExecutor}'ını sessizce devre dışı bırakır.
+     */
     @Autowired
     public PushNotifier(
-            EventBus bus,
-            PushSubscriptionRepository repo,
-            Optional<PushSender> sender,
-            @Qualifier("pushExecutor") Executor executor) {
-        this(bus, repo, sender, Clock.systemUTC(), executor);
+            EventBus bus, PushSubscriptionRepository repo, Optional<PushSender> sender) {
+        this(
+                bus,
+                repo,
+                sender,
+                Clock.systemUTC(),
+                Executors.newSingleThreadExecutor(
+                        Thread.ofVirtual().name("push-sender").factory()));
     }
 
     PushNotifier(
@@ -124,5 +132,8 @@ public class PushNotifier implements AutoCloseable {
     @Override
     public void close() {
         unsubscribe.run();
+        if (executor instanceof ExecutorService es) {
+            es.shutdownNow();
+        }
     }
 }

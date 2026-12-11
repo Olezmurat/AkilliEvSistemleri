@@ -31,6 +31,8 @@ public class PushSubscriptionRepository {
      * Endpoint'e göre ekler ya da günceller. Aynı tarayıcıda başka hesapla giriş yapılırsa abonelik
      * yeni kullanıcıya geçer.
      */
+    static final int MAX_PER_USER = 10;
+
     public void upsert(long userId, String endpoint, String p256dh, String auth, PushLevel level) {
         jdbc.sql(
                         """
@@ -44,6 +46,15 @@ public class PushSubscriptionRepository {
                 .param("p256dh", p256dh)
                 .param("auth", auth)
                 .param("level", level.name())
+                .update();
+        jdbc.sql(
+                        """
+                        delete from push_subscriptions where user_id = :userId and id not in (
+                            select id from push_subscriptions where user_id = :userId
+                            order by created_at desc, id desc limit :max)
+                        """)
+                .param("userId", userId)
+                .param("max", MAX_PER_USER)
                 .update();
     }
 

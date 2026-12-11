@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockHttpSession;
@@ -28,7 +29,7 @@ class PushApiTest extends ApiTest {
 
     static final String TEST_PUBLIC_KEY =
             "BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw";
-    static final String ENDPOINT = "https://push.example.com/send/abc";
+    static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
 
     @Autowired JdbcClient jdbc;
 
@@ -153,6 +154,55 @@ class PushApiTest extends ApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Bildirim seviyesi seçilmeli"));
         assertThat(rows()).isZero();
+    }
+
+    @Test
+    void rejectsEndpointOutsidePushServices() throws Exception {
+        MockHttpSession s = loginAsMember();
+        for (String bad :
+                new String[] {
+                    "https://192.168.1.1/admin",
+                    "https://localhost:8443/x",
+                    "https://fcm.googleapis.com.evil.example/x",
+                    "https://evil.example/fcm.googleapis.com/x"
+                }) {
+            subscribe(s, body(bad, "pk", "au", "ALL"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.detail").value("Bildirim adresi geçersiz"));
+        }
+        for (String good :
+                new String[] {
+                    "https://updates.push.services.mozilla.com/wpush/v2/x",
+                    "https://wns2-db5p.notify.windows.com/w/?token=x",
+                    "https://web.push.apple.com/QGx"
+                }) {
+            subscribe(s, body(good, "pk", "au", "ALL")).andExpect(status().isOk());
+        }
+        assertThat(rows()).isEqualTo(3);
+    }
+
+    @Test
+    void keepsTenNewestSubscriptionsPerUser() throws Exception {
+        MockHttpSession s = loginAsMember();
+        for (int i = 0; i < 12; i++) {
+            subscribe(s, body(ENDPOINT + i, "pk", "au", "ALL")).andExpect(status().isOk());
+        }
+        assertThat(rows()).isEqualTo(PushSubscriptionRepository.MAX_PER_USER);
+        assertThat(
+                        jdbc.sql(
+                                        "select count(*) from push_subscriptions where endpoint in (:a, :b)")
+                                .param("a", ENDPOINT + 0)
+                                .param("b", ENDPOINT + 1)
+                                .query(Long.class)
+                                .single())
+                .isZero();
+    }
+
+    @Autowired ApplicationContext context;
+
+    @Test
+    void bootTaskExecutorStaysAvailable() {
+        assertThat(context.containsBean("applicationTaskExecutor")).isTrue();
     }
 
     @Test

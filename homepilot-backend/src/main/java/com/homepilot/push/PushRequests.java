@@ -15,6 +15,36 @@ public final class PushRequests {
     /** https:// ile başlar, boşluk içermez, en fazla 2048 karakter. */
     static final String ENDPOINT = "^https://\\S{1,2040}$";
 
+    /**
+     * Tarayıcıların kullandığı push servisleri (Chrome/Edge-Android/Samsung/Opera: FCM, Firefox:
+     * Mozilla, Edge-Windows: WNS, Safari/iOS: Apple). Sunucu yalnızca bunlara istek atar; üye kendi
+     * verdiği bir adresle sunucuyu iç ağa ya da başka bir siteye istek atmaya yöneltemez.
+     */
+    static final java.util.List<String> PUSH_HOSTS =
+            java.util.List.of(
+                    "fcm.googleapis.com",
+                    "push.services.mozilla.com",
+                    "notify.windows.com",
+                    "push.apple.com");
+
+    static boolean isPushService(String endpoint) {
+        String host;
+        try {
+            java.net.URI uri = new java.net.URI(endpoint);
+            if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null) {
+                return false;
+            }
+            host = uri.getHost();
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+        if (host == null) {
+            return false;
+        }
+        String h = host.toLowerCase(java.util.Locale.ROOT);
+        return PUSH_HOSTS.stream().anyMatch(p -> h.equals(p) || h.endsWith("." + p));
+    }
+
     private PushRequests() {}
 
     public record Keys(
@@ -25,7 +55,13 @@ public final class PushRequests {
             @NotNull(message = ENDPOINT_MSG) @Pattern(regexp = ENDPOINT, message = ENDPOINT_MSG)
                     String endpoint,
             @NotNull(message = KEYS_MSG) @Valid Keys keys,
-            @NotNull(message = LEVEL_MSG) PushLevel level) {}
+            @NotNull(message = LEVEL_MSG) PushLevel level) {
+
+        @jakarta.validation.constraints.AssertTrue(message = ENDPOINT_MSG)
+        boolean isKnownPushService() {
+            return endpoint == null || !endpoint.matches(ENDPOINT) || isPushService(endpoint);
+        }
+    }
 
     public record Unsubscribe(String endpoint) {}
 

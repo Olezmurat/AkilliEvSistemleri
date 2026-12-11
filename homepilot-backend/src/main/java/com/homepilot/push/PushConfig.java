@@ -1,7 +1,5 @@
 package com.homepilot.push;
 
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -24,10 +22,5 @@ class PushConfig {
             return null;
         }
         return new WebPushSender(props);
-    }
-
-    @Bean(destroyMethod = "shutdownNow")
-    ExecutorService pushExecutor() {
-        return Executors.newSingleThreadExecutor(Thread.ofVirtual().name("push-sender").factory());
     }
 }

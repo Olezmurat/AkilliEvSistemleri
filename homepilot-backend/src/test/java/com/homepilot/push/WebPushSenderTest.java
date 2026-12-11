@@ -70,6 +70,25 @@ class WebPushSenderTest {
                     ex.sendResponseHeaders(status, -1);
                     ex.close();
                 });
+        server.createContext(
+                "/stall/",
+                ex -> {
+                    try {
+                        Thread.sleep(30_000);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    ex.close();
+                });
+        server.createContext(
+                "/redirect/",
+                ex -> {
+                    ex.getRequestBody().readAllBytes();
+                    ex.getResponseHeaders().add("Location", origin() + "/push/abc");
+                    ex.sendResponseHeaders(303, -1);
+                    ex.close();
+                });
+        server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool());
         server.start();
         KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
         g.initialize(new ECGenParameterSpec("secp256r1"));
@@ -96,6 +115,41 @@ class WebPushSenderTest {
                 B64.encodeToString(uncompressed((ECPublicKey) browser.getPublic())),
                 B64.encodeToString(auth),
                 PushLevel.ALL);
+    }
+
+    PushSubscription subscriptionAt(String path) {
+        PushSubscription s = subscription();
+        return new PushSubscription(
+                s.id(), s.userId(), origin() + path, s.p256dh(), s.auth(), s.level());
+    }
+
+    @Test
+    void stalledPushServiceFailsAfterTimeout() {
+        WebPushSender fast =
+                new WebPushSender(
+                        new PushProperties(VAPID_PUBLIC, VAPID_PRIVATE, SUBJECT),
+                        java.time.Duration.ofMillis(500));
+        long start = System.nanoTime();
+        PushSender.Result r =
+                org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                        java.time.Duration.ofSeconds(5),
+                        () ->
+                                fast.send(
+                                        subscriptionAt("/stall/abc"),
+                                        new PushMessage("a", "b", Action.Level.WARNING, 1, 0)));
+        assertThat(r).isEqualTo(PushSender.Result.FAILED);
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start))
+                .isLessThan(java.time.Duration.ofSeconds(3));
+    }
+
+    @Test
+    void redirectIsNotFollowed() {
+        PushSender.Result r =
+                sender.send(
+                        subscriptionAt("/redirect/abc"),
+                        new PushMessage("a", "b", Action.Level.WARNING, 1, 0));
+        assertThat(r).isEqualTo(PushSender.Result.FAILED);
+        assertThat(received.get()).isNull();
     }
 
     @Test

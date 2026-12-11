@@ -88,11 +88,17 @@
       <artifactId>bcprov-jdk18on</artifactId>
       <version>1.80</version>
     </dependency>
-    <!-- web-push'un yanıt türü (HttpResponse) derleme sırasında gerekir; kütüphane yalnızca runtime ile getiriyor -->
+    <!-- web-push'un hazırladığı istek türü (HttpPost) derleme sırasında gerekir; kütüphane bunları yalnızca runtime ile getiriyor.
+         Gönderimi JDK HttpClient yapar (zaman aşımı, yönlendirme yok). -->
     <dependency>
       <groupId>org.apache.httpcomponents</groupId>
       <artifactId>httpcore</artifactId>
       <version>4.4.16</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.httpcomponents</groupId>
+      <artifactId>httpclient</artifactId>
+      <version>4.5.13</version>
     </dependency>
 
     <dependency>
