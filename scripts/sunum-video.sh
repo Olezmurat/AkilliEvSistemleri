@@ -40,6 +40,7 @@ for name in demo demo-telefon; do
     rm -f "$DEST/$name.webm"
   else
     cp "$TMP/out/$name.webm" "$DEST/$name.webm"
+    rm -f "$DEST/$name.mp4" # eski kayıt yeni .webm'in yerine kullanılmasın
   fi
 done
 # Slaytlardaki ekran görüntüleri aynı kayıttan gelir.
