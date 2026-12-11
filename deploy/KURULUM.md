@@ -8,6 +8,7 @@ Bu klasördeki dosyalar:
 | Dosya | Sunucudaki yeri |
 |---|---|
 | `Caddyfile` | `/etc/caddy/Caddyfile` |
+| (alan adı) | `/etc/caddy/homepilot-domain.env` |
 | `homepilot.service` | `/etc/systemd/system/homepilot.service` |
 | `../.env.example` | `/etc/homepilot/homepilot.env` (doldurulmuş hâli) |
 
@@ -66,19 +67,21 @@ sudo chmod 640 /etc/homepilot/homepilot.env
 ```
 
 - `SPRING_PROFILES_ACTIVE=prod` olarak kalmalı.
-- `HOMEPILOT_DOMAIN`: evinizin alan adı, ör. `ev.ornek.com`.
+- `HOMEPILOT_DOMAIN`: evinizin alan adı, ör. `ev.ornek.com`. Uygulama bunu kullanmaz; aynı değeri aşağıda Caddy'nin dosyasına yazın.
 - `DB_PASSWORD`: 2. adımda belirlediğiniz şifre.
 - `HOMEPILOT_ADMIN_PASSWORD`: en az 10 karakter. Bu hesap yalnızca hiç kullanıcı yokken, ilk açılışta oluşturulur. Girişten sonra şifreyi **Ayarlar → Kullanıcılar**'dan değiştirebilirsiniz.
 
-Caddy de alan adını aynı dosyadan okur:
+Caddy yalnızca alan adını bilmelidir. Veritabanı ve admin şifreleri internete açık vekilin ortamına girmesin diye ona ayrı, tek satırlık bir dosya verin:
 
 ```bash
+echo "HOMEPILOT_DOMAIN=ev.ornek.com" | sudo tee /etc/caddy/homepilot-domain.env
 sudo systemctl edit caddy
 # açılan dosyaya şu iki satırı yazın:
 # [Service]
-# EnvironmentFile=/etc/homepilot/homepilot.env
-sudo usermod -aG homepilot caddy
+# EnvironmentFile=/etc/caddy/homepilot-domain.env
 ```
+
+İlk girişten sonra `HOMEPILOT_ADMIN_PASSWORD` satırını `homepilot.env`'den silebilirsiniz. Bu değer yalnızca hiç kullanıcı yokken okunur.
 
 ## 4. JAR'ı derleme ve kopyalama
 

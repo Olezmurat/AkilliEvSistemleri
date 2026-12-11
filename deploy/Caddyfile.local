@@ -1,8 +1,14 @@
 # Yalnızca lokal deneme: Caddy'nin kendi yerel sertifika otoritesiyle https://localhost
 localhost {
 	tls internal
-	encode zstd gzip
-	reverse_proxy 127.0.0.1:8080 {
+
+	@stream path /api/v1/stream
+	@rest not path /api/v1/stream
+
+	encode @rest zstd gzip
+
+	reverse_proxy @stream 127.0.0.1:8080 {
 		flush_interval -1
 	}
+	reverse_proxy @rest 127.0.0.1:8080
 }
