@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: homepilot
+  profiles:
+    default: dev
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/homepilot}
+    username: ${DB_USERNAME:homepilot}
+    password: ${DB_PASSWORD:homepilot_dev}
+    hikari:
+      maximum-pool-size: 10
+  flyway:
+    locations: classpath:db/migration
+  jackson:
+    time-zone: UTC
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        http-only: true
+        same-site: lax
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+homepilot:
+  admin:
+    username: ${HOMEPILOT_ADMIN_USERNAME:}
+    password: ${HOMEPILOT_ADMIN_PASSWORD:}
