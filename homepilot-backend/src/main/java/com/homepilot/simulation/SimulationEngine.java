@@ -32,6 +32,17 @@ public class SimulationEngine {
         return result;
     }
 
+    /** Görevi motor iş parçacığında düzenli aralıklarla çalıştırır; bir çalıştırmanın hatası sonrakileri durdurmaz. */
+    public void scheduleAtFixedRate(Runnable task, long periodMs) {
+        executor.scheduleAtFixedRate(() -> {
+            try {
+                task.run();
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(SimulationEngine.class).error("Simülasyon adımı başarısız", e);
+            }
+        }, periodMs, periodMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+    }
+
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();

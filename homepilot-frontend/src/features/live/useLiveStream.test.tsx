@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { useDeviceStream } from './useDeviceStream'
-import { ROOMS_KEY } from './useRooms'
+import { useLiveStream } from './useLiveStream'
+import { ROOMS_KEY } from '../devices/useRooms'
+import { SENSORS_KEY } from '../sensors/useSensors'
+import { SIMULATION_KEY } from '../sensors/useSimulation'
 import { createQueryClient } from '../../queryClient'
-import { light, rooms } from '../../test/fixtures'
-import type { Room } from '../../api/types'
+import { light, rooms, salonTemp } from '../../test/fixtures'
+import type { Room, Sensor, SimulationStatus } from '../../api/types'
 
 class FakeEventSource {
   static instances: FakeEventSource[] = []
@@ -42,16 +44,20 @@ class FakeEventSource {
 
 function setup() {
   const client = createQueryClient()
-  client.setQueryData(ROOMS_KEY, rooms(light))
+  client.setQueryData(
+    ROOMS_KEY,
+    rooms(light).map((r) => ({ ...r, sensors: [salonTemp] })),
+  )
+  client.setQueryData(SENSORS_KEY, [salonTemp])
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   )
-  const hook = renderHook(() => useDeviceStream(), { wrapper })
+  const hook = renderHook(() => useLiveStream(), { wrapper })
   const version = () => client.getQueryData<Room[]>(ROOMS_KEY)![0].devices[0].version
   return { client, hook, version, es: FakeEventSource.instances.at(-1)! }
 }
 
-describe('useDeviceStream', () => {
+describe('useLiveStream', () => {
   beforeEach(() => {
     FakeEventSource.instances = []
     vi.stubGlobal('EventSource', FakeEventSource)
@@ -89,6 +95,34 @@ describe('useDeviceStream', () => {
 
     act(() => es.open()) // tarayıcı kopan bağlantıyı yeniden kurdu
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ROOMS_KEY })
+  })
+
+  it('appliesSensorUpdates', () => {
+    const { es, client } = setup()
+    act(() => es.open())
+
+    const newer = { ...salonTemp, value: 23.4, updatedAt: '2026-12-11T10:00:05Z' }
+    act(() => es.emit('sensor.updated', newer))
+    expect(client.getQueryData<Sensor[]>(SENSORS_KEY)![0].value).toBe(23.4)
+    expect(client.getQueryData<Room[]>(ROOMS_KEY)![0].sensors[0].value).toBe(23.4)
+
+    // geç gelen eski değer yenisinin üzerine yazılmaz
+    act(() => es.emit('sensor.updated', { ...salonTemp, value: 20, updatedAt: '2026-12-11T09:59:00Z' }))
+    expect(client.getQueryData<Sensor[]>(SENSORS_KEY)![0].value).toBe(23.4)
+
+    const status: SimulationStatus = { simTime: '2026-12-11T10:00:05Z', speed: 60, paused: false }
+    act(() => es.emit('simulation.updated', status))
+    expect(client.getQueryData(SIMULATION_KEY)).toEqual(status)
+  })
+
+  it('refetchesAllOnReopen', () => {
+    const { es, client } = setup()
+    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    act(() => es.open())
+    act(() => es.open())
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ROOMS_KEY })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SENSORS_KEY })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: SIMULATION_KEY })
   })
 
   it('reconnectsAndChecksSessionWhenStreamIsClosed', () => {

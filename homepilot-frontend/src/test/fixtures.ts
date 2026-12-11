@@ -1,4 +1,4 @@
-import type { Device, Room } from '../api/types'
+import type { Device, Room, Sensor } from '../api/types'
 
 export const light: Device = {
   id: 1,
@@ -31,5 +31,23 @@ export const lock: Device = {
 }
 
 export function rooms(...devices: Device[]): Room[] {
-  return [{ id: 1, name: 'Salon', sortOrder: 1, devices }]
+  return [{ id: 1, name: 'Salon', sortOrder: 1, devices, sensors: [] }]
 }
+
+const at = '2026-12-11T10:00:00Z'
+const sensor = (
+  id: number,
+  roomId: number | null,
+  name: string,
+  type: Sensor['type'],
+  unit: string,
+  value: number,
+): Sensor => ({ id, roomId, name, type, unit, value, updatedAt: at })
+
+export const salonTemp = sensor(1, 1, 'Salon Sıcaklığı', 'TEMPERATURE', '°C', 21.5)
+export const salonHumidity = sensor(2, 1, 'Salon Nemi', 'HUMIDITY', '%', 45)
+export const salonMotion = sensor(3, 1, 'Salon Hareket', 'MOTION', '', 1)
+export const salonWindow = sensor(4, 1, 'Salon Penceresi', 'CONTACT', '', 1)
+export const entranceDoor = sensor(14, 5, 'Giriş Kapısı', 'CONTACT', '', 1)
+export const outdoor = sensor(15, null, 'Dış Sıcaklık', 'TEMPERATURE', '°C', 8)
+export const totalPower = sensor(16, null, 'Toplam Güç', 'ENERGY', 'W', 1280)

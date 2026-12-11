@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { House, LogOut } from 'lucide-react'
+import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { ME_KEY, useMe } from '../features/auth/useMe'
 
@@ -22,6 +23,25 @@ export function Header() {
             <House size={18} aria-hidden />
           </span>
           <span className="font-semibold text-slate-900">HomePilot</span>
+          <nav aria-label="Ana gezinme" className="ml-4 flex gap-1 text-sm">
+            {[
+              { to: '/', label: 'Pano' },
+              { to: '/grafikler', label: 'Grafikler' },
+            ].map((l) => (
+              <NavLink
+                key={l.to}
+                to={l.to}
+                end
+                className={({ isActive }) =>
+                  `rounded-lg px-3 py-1.5 font-medium ${
+                    isActive ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:text-slate-900'
+                  }`
+                }
+              >
+                {l.label}
+              </NavLink>
+            ))}
+          </nav>
         </div>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-slate-600">{me?.displayName}</span>

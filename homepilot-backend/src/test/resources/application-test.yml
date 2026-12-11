@@ -8,3 +8,5 @@ homepilot:
   admin:
     username: admin
     password: admin-pass-123
+  simulation:
+    tick-ms: 0 # testlerde zamanlanmış tick yok; testler runTick() çağırır
