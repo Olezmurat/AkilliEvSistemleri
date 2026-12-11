@@ -16,5 +16,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
+    // Tema testi index.css'in metnini okur; diğer CSS içe aktarımları boş kalır
+    css: { include: [/index\.css/] },
   },
 })

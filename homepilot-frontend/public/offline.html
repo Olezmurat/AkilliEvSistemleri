@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bağlantı yok · HomePilot</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0; min-height: 100vh; display: grid; place-items: center;
+        background: #fafafa; color: #171717;
+        font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main { max-width: 320px; padding: 24px; text-align: center; }
+      h1 { margin: 16px 0 8px; font-size: 18px; font-weight: 500; }
+      p { margin: 0 0 24px; color: #737373; }
+      a {
+        display: inline-block; padding: 8px 16px; border-radius: 8px;
+        background: #171717; color: #fafafa; text-decoration: none; font-weight: 500;
+      }
+      img { width: 48px; height: 48px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0f0f10; color: #ededed; }
+        p { color: #a3a3a3; }
+        a { background: #ededed; color: #0f0f10; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/favicon.svg" alt="" />
+      <h1>Bağlantı yok</h1>
+      <p>İnternet bağlantısı gelince sayfayı yenileyin</p>
+      <a href="/">Yenile</a>
+    </main>
+  </body>
+</html>

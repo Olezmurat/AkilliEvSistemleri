@@ -9,7 +9,7 @@ import {
   YAxis,
 } from 'recharts'
 import { formatNumber } from '../sensors/useSensors'
-import { AXIS_TICK, GRID_STROKE, LAMP, LAMP_INK } from './chartTheme'
+import { AXIS_TICK, CURSOR_STROKE, GRID_STROKE, LAMP, LAMP_INK, SURFACE } from './chartTheme'
 import { ChartTooltip } from './ChartTooltip'
 import { formatDayTime, formatTime } from './format'
 import type { ReadingPoint, ReadingRange } from './useReadings'
@@ -59,7 +59,7 @@ export function SensorChart({
             axisLine={false}
           />
           <Tooltip
-            cursor={{ stroke: 'rgba(23,23,23,0.15)' }}
+            cursor={{ stroke: CURSOR_STROKE }}
             content={({ active, payload }) => {
               const row = payload?.[0]?.payload as Row | undefined
               if (!active || !row) return null
@@ -98,7 +98,7 @@ export function SensorChart({
             stroke={LAMP_INK}
             strokeWidth={2}
             dot={false}
-            activeDot={{ r: 4, fill: LAMP_INK, stroke: '#fff', strokeWidth: 2 }}
+            activeDot={{ r: 4, fill: LAMP_INK, stroke: SURFACE, strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </ComposedChart>

@@ -83,6 +83,13 @@ sudo chmod 640 /etc/homepilot/homepilot.env
 - `HOMEPILOT_DOMAIN`: evinizin alan adı, ör. `ev.ornek.com`. Uygulama bunu kullanmaz; aynı değeri aşağıda Caddy'nin dosyasına yazın.
 - `DB_PASSWORD`: 2. adımda belirlediğiniz şifre.
 - `HOMEPILOT_ADMIN_PASSWORD`: en az 10 karakter. Bu hesap yalnızca hiç kullanıcı yokken, ilk açılışta oluşturulur. Girişten sonra şifreyi **Ayarlar → Kullanıcılar**'dan değiştirebilirsiniz.
+- `HOMEPILOT_VAPID_PUBLIC_KEY`, `HOMEPILOT_VAPID_PRIVATE_KEY`, `HOMEPILOT_VAPID_SUBJECT`: telefon ve tarayıcı bildirimleri için. Node.js yüklü herhangi bir bilgisayarda bir kez üretin:
+
+  ```bash
+  npx --yes web-push generate-vapid-keys
+  ```
+
+  Çıkan "Public Key" ve "Private Key" değerlerini ilgili satırlara yazın. `HOMEPILOT_VAPID_SUBJECT` için kendi e-posta adresinizi `mailto:` ile yazın; push servisleri sorun olursa buraya ulaşır. Özel anahtar gizlidir; repoya ya da başka bir yere kopyalamayın. Anahtarları değiştirirseniz cihazlarda bildirimleri yeniden açmak gerekir. Bu üç satır boş kalırsa uygulama çalışır, yalnızca bildirimler kapalı olur.
 
 Caddy yalnızca alan adını bilmelidir. Veritabanı ve admin şifreleri internete açık vekilin ortamına girmesin diye ona ayrı, tek satırlık bir dosya verin:
 
@@ -184,3 +191,29 @@ systemctl status homepilot caddy
 - `homepilot.simulation.tick`
 - `homepilot.sse.connections`
 - `homepilot.device.command`
+
+## 9. Telefonda kullanma ve bildirimler
+
+HomePilot telefona uygulama gibi eklenebilir; kuralların bildirimleri uygulama kapalıyken de gelir. Bunun için site HTTPS ile açılmalı (6. adım) ve 3. adımdaki VAPID anahtarları girilmiş olmalı.
+
+**iPhone (iOS 16.4 ve sonrası)**
+
+1. Safari'de `https://ALAN-ADINIZ`'i açın.
+2. Paylaş düğmesi → **Ana Ekrana Ekle**.
+3. Ana ekrandaki HomePilot simgesinden açıp giriş yapın.
+4. Üstteki zil → **Bildirimleri aç** → izin verin.
+
+iPhone'da bildirimler yalnızca ana ekrana eklenen uygulamada çalışır; Safari sekmesinde gelmez.
+
+**Android**
+
+1. Chrome'da siteyi açın, menüden **Uygulamayı yükle** (ya da **Ana ekrana ekle**).
+2. Uygulamadan giriş yapın, zil → **Bildirimleri aç** → izin verin.
+
+**Bilgisayar**
+
+Chrome, Edge veya Firefox'ta zil → **Bildirimleri aç**. Tarayıcı açık olduğu sürece sekme kapalıyken de bildirim gelir. Chrome ve Edge adres çubuğundaki simgeyle uygulama olarak da kurulabilir.
+
+**Deneme**
+
+Otomasyonlar sayfasında "Bildirim" aksiyonu olan bir kural kurun (seviye: Uyarı) ve tetikleyin. Zil menüsündeki seviye her cihazda ayrıdır: "Yalnızca uyarılar" (varsayılan) ya da "Tüm bildirimler". Aynı kural en fazla dakikada bir bildirim gönderir. Çıkış yapılan cihazda bildirimler durur.

@@ -194,3 +194,16 @@ export interface EventPage {
   items: EventDto[]
   nextBefore: number | null
 }
+
+/** Bu cihaza hangi bildirimlerin geleceği: yalnızca uyarılar ya da hepsi. */
+export type PushLevel = 'WARNING' | 'ALL'
+
+export interface PushConfig {
+  enabled: boolean
+  publicKey: string | null
+}
+
+export interface PushSubscriptionInfo {
+  endpoint: string
+  level: PushLevel
+}

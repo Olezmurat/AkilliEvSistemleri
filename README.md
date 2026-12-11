@@ -38,10 +38,10 @@ Uygulama `127.0.0.1:8080`'i dinler ve HTTPS sağlayan Caddy'nin arkasında çal�
 `/actuator/health` herkese açıktır. `/actuator/metrics` yalnızca ev sahibi oturumuyla açılır.
 
 ## Durum
-Faz 0 (iskelet), Faz 1 (simülasyon), Faz 2 (otomasyon ve sahneler) ve Faz 3 (yönetim ve yayın) tamamlandı. Planlar `docs/superpowers/plans/` altında.
+Faz 0 (iskelet), Faz 1 (simülasyon), Faz 2 (otomasyon ve sahneler), Faz 3 (yönetim ve yayın) ve Faz 4 (telefon uygulaması, push bildirimleri, karanlık tema) tamamlandı. Telefona ekleme ve bildirimler için `deploy/KURULUM.md` 9. bölüm. Planlar `docs/superpowers/plans/` altında.
 
 ## Yapı
-- `homepilot-backend/` — Spring Boot 4, özellik bazlı paketler (`auth`, `user`, `device`, `room`, `sensor`, `simulation`, `automation`, `scene`, `event`, `energy`, `stream`)
+- `homepilot-backend/` — Spring Boot 4, özellik bazlı paketler (`auth`, `user`, `device`, `room`, `sensor`, `simulation`, `automation`, `scene`, `event`, `energy`, `stream`, `push`)
 - `homepilot-frontend/` — React + TypeScript + Vite + TanStack Query + Tailwind
 - `scripts/` — PostgreSQL ve geliştirme betikleri
 - `deploy/` — Caddy, systemd ve kurulum rehberi

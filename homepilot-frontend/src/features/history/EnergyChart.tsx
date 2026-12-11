@@ -1,5 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { AXIS_TICK, GRID_STROKE, LAMP } from './chartTheme'
+import { AXIS_TICK, CURSOR_FILL, GRID_STROKE, LAMP, MUTED_BAR } from './chartTheme'
 import { ChartTooltip } from './ChartTooltip'
 import { formatDay, formatDayTime, formatKwh, formatTime, niceTicks } from './format'
 import type { EnergySummary } from './useEnergySummary'
@@ -33,7 +33,7 @@ export function EnergyChart({ summary }: { summary: EnergySummary }) {
             axisLine={false}
           />
           <Tooltip
-            cursor={{ fill: 'rgba(23,23,23,0.04)' }}
+            cursor={{ fill: CURSOR_FILL }}
             content={({ active, payload }) => {
               const b = payload?.[0]?.payload as EnergySummary['buckets'][number] | undefined
               if (!active || !b) return null
@@ -45,7 +45,7 @@ export function EnergyChart({ summary }: { summary: EnergySummary }) {
           />
           <Bar dataKey="kwh" radius={[3, 3, 0, 0]} isAnimationActive={false}>
             {summary.buckets.map((b, i) => (
-              <Cell key={b.start} fill={i === last ? LAMP : '#d4d4d4'} />
+              <Cell key={b.start} fill={i === last ? LAMP : MUTED_BAR} />
             ))}
           </Bar>
         </BarChart>

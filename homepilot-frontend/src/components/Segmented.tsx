@@ -1,19 +1,24 @@
 import type { ReactNode } from 'react'
 
-/** Birbirini dışlayan seçenekler için düğme grubu (aria-pressed). */
+/**
+ * Birbirini dışlayan seçenekler için düğme grubu (aria-pressed). {@code layout} yalnızca dizilişi
+ * değiştirir (ör. dar ekranda iki sütun).
+ */
 export function Segmented<T extends string>({
   label,
   options,
   value,
   onChange,
+  layout = 'flex',
 }: {
   label: string
   options: { value: T; label: ReactNode }[]
   value: T | undefined
   onChange: (v: T) => void
+  layout?: string
 }) {
   return (
-    <div role="group" aria-label={label} className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm">
+    <div role="group" aria-label={label} className={`${layout} gap-1 rounded-lg bg-neutral-100 p-1 text-sm`}>
       {options.map((o) => (
         <button
           key={o.value}

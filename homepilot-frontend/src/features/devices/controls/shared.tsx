@@ -24,7 +24,7 @@ export function Switch({
       }`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] transition-transform duration-150 ease-out ${
+        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-[0_1px_2px_rgba(0,0,0,0.15)] dark:bg-neutral-700 transition-transform duration-150 ease-out ${
           checked ? 'translate-x-4' : ''
         }`}
       />
