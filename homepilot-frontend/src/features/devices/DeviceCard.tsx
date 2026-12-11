@@ -30,12 +30,12 @@ function isActive(device: Device): boolean {
   }
 }
 
-function Control({ device, send }: { device: Device; send: Send }) {
+function Control({ device, roomTemp, send }: { device: Device; roomTemp?: number; send: Send }) {
   switch (device.type) {
     case 'LIGHT':
       return <LightControl name={device.name} state={device.state} send={send} />
     case 'THERMOSTAT':
-      return <ThermostatControl state={device.state} send={send} />
+      return <ThermostatControl state={device.state} roomTemp={roomTemp} send={send} />
     case 'CURTAIN':
       return <CurtainControl state={device.state} send={send} />
     case 'PLUG':
@@ -45,7 +45,8 @@ function Control({ device, send }: { device: Device; send: Send }) {
   }
 }
 
-export function DeviceCard({ device }: { device: Device }) {
+/** @param roomTemp cihazın bulunduğu odanın sıcaklığı (termostat kartında gösterilir) */
+export function DeviceCard({ device, roomTemp }: { device: Device; roomTemp?: number }) {
   const command = useDeviceCommand()
   const Icon = ICONS[device.type]
   const send: Send = (action, value) => command.mutate({ deviceId: device.id, action, value })
@@ -60,7 +61,7 @@ export function DeviceCard({ device }: { device: Device }) {
         </span>
         <h3 className="font-medium text-slate-900">{device.name}</h3>
       </div>
-      <Control device={device} send={send} />
+      <Control device={device} roomTemp={roomTemp} send={send} />
       {command.isError && (
         <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {command.error.message}

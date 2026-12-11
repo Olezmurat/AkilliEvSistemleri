@@ -1,17 +1,19 @@
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Device, Room } from '../../api/types'
+import type { Device, Room, Sensor, SimulationStatus } from '../../api/types'
 import { ME_KEY } from '../auth/useMe'
-import { replaceDevice, ROOMS_KEY } from './useRooms'
+import { replaceDevice, ROOMS_KEY } from '../devices/useRooms'
+import { replaceSensor, replaceSensorInRooms, SENSORS_KEY } from '../sensors/useSensors'
+import { SIMULATION_KEY } from '../sensors/useSimulation'
 
 const RECONNECT_MS = 5000
 
 /**
- * SSE akışını dinler ve cihaz güncellemelerini önbelleğe yazar. Ağ kopmalarında tarayıcı kendisi
+ * SSE akışını dinler; cihaz, sensör ve simülasyon güncellemelerini önbelleğe yazar. Ağ kopmalarında tarayıcı kendisi
  * yeniden bağlanır; yeniden bağlanınca kaçırılan değişiklikler için liste tazelenir. Sunucu akışı
  * reddederse (ör. oturum düştü) oturum kontrol edilir ve 5 sn sonra yeniden denenir.
  */
-export function useDeviceStream() {
+export function useLiveStream() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
@@ -25,12 +27,23 @@ export function useDeviceStream() {
       source.onopen = () => {
         if (everOpened) {
           void queryClient.invalidateQueries({ queryKey: ROOMS_KEY })
+          void queryClient.invalidateQueries({ queryKey: SENSORS_KEY })
+          void queryClient.invalidateQueries({ queryKey: SIMULATION_KEY })
         }
         everOpened = true
       }
       source.addEventListener('device.updated', (e) => {
         const device = JSON.parse((e as MessageEvent<string>).data) as Device
         queryClient.setQueryData<Room[]>(ROOMS_KEY, (rooms) => replaceDevice(rooms, device, 1))
+      })
+      source.addEventListener('sensor.updated', (e) => {
+        const sensor = JSON.parse((e as MessageEvent<string>).data) as Sensor
+        queryClient.setQueryData<Sensor[]>(SENSORS_KEY, (sensors) => replaceSensor(sensors, sensor))
+        queryClient.setQueryData<Room[]>(ROOMS_KEY, (rooms) => replaceSensorInRooms(rooms, sensor))
+      })
+      source.addEventListener('simulation.updated', (e) => {
+        const status = JSON.parse((e as MessageEvent<string>).data) as SimulationStatus
+        queryClient.setQueryData(SIMULATION_KEY, status)
       })
       source.onerror = () => {
         if (source?.readyState !== EventSource.CLOSED || disposed) return

@@ -45,11 +45,31 @@ export type Device =
   | (DeviceBase & { type: 'PLUG'; state: PlugState })
   | (DeviceBase & { type: 'LOCK'; state: LockState })
 
+export type SensorType = 'TEMPERATURE' | 'HUMIDITY' | 'MOTION' | 'CONTACT' | 'ENERGY'
+
+export interface Sensor {
+  id: number
+  /** null: tüm eve ait (dış sıcaklık, toplam güç) */
+  roomId: number | null
+  name: string
+  type: SensorType
+  unit: string
+  value: number
+  updatedAt: string
+}
+
+export interface SimulationStatus {
+  simTime: string
+  speed: number
+  paused: boolean
+}
+
 export interface Room {
   id: number
   name: string
   sortOrder: number
   devices: Device[]
+  sensors: Sensor[]
 }
 
 export type CommandAction =

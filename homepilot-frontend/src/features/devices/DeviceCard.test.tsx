@@ -43,6 +43,18 @@ describe('DeviceCard', () => {
     expect(screen.getByRole('button', { name: 'Sıcaklığı artır' })).toBeDisabled()
   })
 
+  it('thermostatShowsRoomTempAndHeatingStatus', () => {
+    const heating = { ...thermostat, state: { mode: 'HEAT', targetTemp: 22 } } as Device
+    const { unmount } = renderWithProviders(<DeviceCard device={heating} roomTemp={19.5} />)
+    expect(screen.getByText('Oda 19,5 °C')).toBeInTheDocument()
+    expect(screen.getByText('Isıtıyor')).toBeInTheDocument()
+
+    const auto = { ...thermostat, state: { mode: 'AUTO', targetTemp: 22 } } as Device
+    unmount()
+    renderWithProviders(<DeviceCard device={auto} roomTemp={22.3} />)
+    expect(screen.getByText('Beklemede')).toBeInTheDocument()
+  })
+
   it('lockButtonSendsUnlockWhenLocked', async () => {
     const bodies = captureCommands(lock)
     renderWithProviders(<DeviceCard device={lock} />)

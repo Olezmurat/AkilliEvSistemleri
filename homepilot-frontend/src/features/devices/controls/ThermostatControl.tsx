@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react'
 import type { ThermostatMode, ThermostatState } from '../../../api/types'
 import type { Send } from './shared'
+import { hvacStatus } from '../hvac'
 
 const MIN = 16
 const MAX = 30
@@ -16,11 +17,38 @@ const MODES: { value: ThermostatMode; label: string }[] = [
 const formatTemp = (t: number) =>
   t.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-export function ThermostatControl({ state, send }: { state: ThermostatState; send: Send }) {
+export function ThermostatControl({
+  state,
+  roomTemp,
+  send,
+}: {
+  state: ThermostatState
+  roomTemp?: number
+  send: Send
+}) {
+  const status = roomTemp === undefined ? null : hvacStatus(roomTemp, state.mode, state.targetTemp)
   const button =
     'rounded-full border border-slate-300 p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent'
   return (
     <div className="space-y-3">
+      {roomTemp !== undefined && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-slate-600">Oda {formatTemp(roomTemp)} °C</span>
+          {status && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                status === 'Isıtıyor'
+                  ? 'bg-orange-50 text-orange-700'
+                  : status === 'Soğutuyor'
+                    ? 'bg-sky-50 text-sky-700'
+                    : 'bg-slate-100 text-slate-600'
+              }`}
+            >
+              {status}
+            </span>
+          )}
+        </div>
+      )}
       <div
         role="group"
         aria-label="Mod"
