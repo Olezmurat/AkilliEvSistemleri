@@ -1,0 +1,8 @@
+# /etc/caddy/Caddyfile — HOMEPILOT_DOMAIN ortam değişkeninden okunur; sertifika otomatik alınır.
+{$HOMEPILOT_DOMAIN} {
+	encode zstd gzip
+	# flush_interval -1: SSE akışı (/api/v1/stream) tamponlanmadan iletilir.
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+	}
+}

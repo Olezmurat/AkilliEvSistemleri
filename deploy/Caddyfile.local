@@ -1,0 +1,8 @@
+# Yalnızca lokal deneme: Caddy'nin kendi yerel sertifika otoritesiyle https://localhost
+localhost {
+	tls internal
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080 {
+		flush_interval -1
+	}
+}

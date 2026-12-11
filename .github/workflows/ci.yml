@@ -50,3 +50,28 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  package:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: homepilot-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: homepilot-frontend/package-lock.json
+      - run: ./mvnw -B -Pwith-frontend package -DskipTests
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homepilot-jar
+          path: homepilot-backend/target/homepilot-backend-*.jar
+          if-no-files-found: error

@@ -27,16 +27,21 @@ cd homepilot-backend && ./mvnw test          # gerçek PostgreSQL: homepilot_tes
 cd homepilot-frontend && npm test && npm run lint && npm run typecheck
 ```
 
-## Üretim (tek JAR)
+## Üretim
+Sunucu kurulumu adım adım: [deploy/KURULUM.md](deploy/KURULUM.md) (Java 25, PostgreSQL 17, Caddy ile otomatik HTTPS, systemd, yedekleme).
+
+Tek JAR'ı derlemek (React arayüzü JAR'ın içine girer):
 ```bash
-cd homepilot-backend && ./mvnw -Pwith-frontend package
-SPRING_PROFILES_ACTIVE=prod DB_URL=... DB_USERNAME=... DB_PASSWORD=... \
-HOMEPILOT_ADMIN_USERNAME=... HOMEPILOT_ADMIN_PASSWORD=... \
-java -jar target/homepilot-backend-0.1.0-SNAPSHOT.jar
+cd homepilot-backend && ./mvnw -B -Pwith-frontend package -DskipTests
 ```
-Üretimde uygulama HTTPS sağlayan bir ters vekilin (ör. Caddy) arkasında çalıştırılmalıdır.
+Uygulama `127.0.0.1:8080`'i dinler ve HTTPS sağlayan Caddy'nin arkasında çalışır (`deploy/Caddyfile`, `deploy/homepilot.service`). Ortam değişkenleri `.env.example`'da.
+`/actuator/health` herkese açıktır. `/actuator/metrics` yalnızca ev sahibi oturumuyla açılır.
+
+## Durum
+Faz 0 (iskelet), Faz 1 (simülasyon), Faz 2 (otomasyon ve sahneler) ve Faz 3 (yönetim ve yayın) tamamlandı. Planlar `docs/superpowers/plans/` altında.
 
 ## Yapı
-- `homepilot-backend/` — Spring Boot 4, özellik bazlı paketler (`auth`, `device`, `room`, `simulation`, `event`, `stream`)
+- `homepilot-backend/` — Spring Boot 4, özellik bazlı paketler (`auth`, `user`, `device`, `room`, `sensor`, `simulation`, `automation`, `scene`, `event`, `energy`, `stream`)
 - `homepilot-frontend/` — React + TypeScript + Vite + TanStack Query + Tailwind
 - `scripts/` — PostgreSQL ve geliştirme betikleri
+- `deploy/` — Caddy, systemd ve kurulum rehberi
