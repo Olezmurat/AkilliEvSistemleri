@@ -29,7 +29,7 @@ export function StartDemoButton() {
       <div>
         <p className="font-medium text-neutral-900">Sunum modu</p>
         <p className="text-sm text-neutral-500">
-          Ev 17:55'e, kışa ve sunum kurallarına döner; adımlar sağ alttaki panelden ilerler
+          Ev 17:55'e, kışa ve sunum kurallarına döner; adımlar sol alttaki panelden ilerler
         </p>
       </div>
       <button

@@ -9,7 +9,7 @@ function isTyping(target: EventTarget | null) {
   )
 }
 
-/** Sunum paneli: sağ altta adım, ipucu, konuşma notu ve "Sonraki adım". Kumanda tuşları (→, PageDown) da ilerletir. */
+/** Sunum paneli: sol altta (sağ alt bildirimlere ayrılmış) adım, ipucu, konuşma notu ve "Sonraki adım". Kumanda tuşları (→, PageDown) da ilerletir. */
 export function DemoPanel() {
   const { available, state, next, stop } = useDemo()
   const toast = useToast()
@@ -50,7 +50,7 @@ export function DemoPanel() {
   return (
     <section
       aria-label="Sunum"
-      className="fixed right-4 bottom-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-neutral-900/10 bg-white p-4 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+      className="fixed bottom-4 left-4 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-neutral-900/10 bg-white p-4 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs text-neutral-500 tabular-nums">

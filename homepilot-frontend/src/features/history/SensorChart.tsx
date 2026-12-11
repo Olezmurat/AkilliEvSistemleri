@@ -52,6 +52,7 @@ export function SensorChart({
           />
           <YAxis
             domain={['auto', 'auto']}
+            allowDecimals={false}
             width={40}
             tickFormatter={(v: number) => formatNumber(v, 0)}
             tick={AXIS_TICK}
