@@ -50,6 +50,11 @@ import tools.jackson.databind.node.JsonNodeFactory;
 public class DemoService {
 
     static final String PREFIX = "Sunum: ";
+
+    /** Sunum kurallarının ve adımlarının kullandığı cihazlar. */
+    static final List<String> DEMO_DEVICES =
+            List.of("Salon Lambası", "Koridor Lambası", "Salon Kliması");
+
     static final String NOT_STARTED = "Sunum başlatılmadı";
     static final String FINISHED = "Sunum bitti";
     static final String RUNNING = "Adım sürüyor";
@@ -112,6 +117,8 @@ public class DemoService {
      * Evi sunumun başlangıç durumuna getirir. Her çağrıda aynı durum (saat yalnızca ileri gider).
      */
     public synchronized DemoState start() throws Exception {
+        // Eksik cihaz/sensör varsa hiçbir şeye dokunmadan reddedilir (ev yarıda kalmasın).
+        requirePrerequisites();
         stopHeating();
         // 1) Rastgelelik ve simülasyon
         ticker.setScripted(true);
@@ -183,9 +190,23 @@ public class DemoService {
         return publish();
     }
 
-    /** Sunumu bitirir: rastgelelik döner, simülasyon hız 1'de sürer; veri olduğu gibi kalır. */
+    /**
+     * Sunumu bitirir: rastgelelik döner, simülasyon hız 1'de sürer; veri olduğu gibi kalır. Sunum
+     * kuralları kapatılır (yoksa rastgele hareket soru-cevapta dakikada bir uyarı üretir); bir
+     * sonraki "Sunumu başlat" onları yeniden yazar.
+     */
     public synchronized DemoState stop() throws Exception {
         stopHeating();
+        boolean changed = false;
+        for (Rule rule : rules.findAll()) {
+            if (rule.name().startsWith(PREFIX) && rule.enabled()) {
+                rules.setEnabled(rule.id(), false);
+                changed = true;
+            }
+        }
+        if (changed) {
+            automation.reload();
+        }
         ticker.setScripted(false);
         ticker.setRng(Rng.system());
         ticker.updateSettings(new SimulationSettings(1, false, ticker.status().outdoorProfile()));
@@ -252,8 +273,12 @@ public class DemoService {
     private void resetDevices() {
         Instant now = Instant.now();
         for (Device d : home.snapshot()) {
-            JsonNode start = mapper.readTree(DemoStartState.DEVICES.get(d.name()));
-            if (start == null || start.equals(d.state())) {
+            String json = DemoStartState.DEVICES.get(d.name());
+            if (json == null) {
+                continue; // tohumda olmayan cihaz olduğu gibi kalır
+            }
+            JsonNode start = mapper.readTree(json);
+            if (start.equals(d.state())) {
                 continue;
             }
             if (devices.updateState(d.id(), start, d.version(), now) == 0) {
@@ -309,6 +334,19 @@ public class DemoService {
                                         "Salon 19 °C'nin altına indi, klima ısıtmaya alındı",
                                         Action.Level.INFO)),
                         60));
+    }
+
+    private void requirePrerequisites() {
+        for (String name : DEMO_DEVICES) {
+            if (home.snapshot().stream().noneMatch(d -> d.name().equals(name))) {
+                throw new ConflictException("Sunum için gerekli cihaz yok: " + name);
+            }
+        }
+        for (String name : DemoStartState.SENSORS.keySet()) {
+            if (home.sensors().stream().noneMatch(x -> x.name().equals(name))) {
+                throw new ConflictException("Sunum için gerekli sensör yok: " + name);
+            }
+        }
     }
 
     long deviceId(String name) {
