@@ -1,0 +1,236 @@
+package com.homepilot.demo;
+
+import com.homepilot.automation.AutomationEngine;
+import com.homepilot.automation.Rule;
+import com.homepilot.automation.RuleRepository;
+import com.homepilot.automation.RuleRequest;
+import com.homepilot.automation.model.Action;
+import com.homepilot.automation.model.Op;
+import com.homepilot.automation.model.Trigger;
+import com.homepilot.common.ApiException.ConflictException;
+import com.homepilot.device.Device;
+import com.homepilot.device.DeviceDto;
+import com.homepilot.device.DeviceRepository;
+import com.homepilot.event.DemoUpdatedEvent;
+import com.homepilot.event.DeviceUpdatedEvent;
+import com.homepilot.event.EventBus;
+import com.homepilot.sensor.Sensor;
+import com.homepilot.simulation.HomeState;
+import com.homepilot.simulation.SimulationSettings;
+import com.homepilot.simulation.SimulationTicker;
+import com.homepilot.simulation.model.OutdoorProfile;
+import com.homepilot.user.Role;
+import com.homepilot.user.UserRepository;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
+
+/**
+ * Sunum modunu yürütür: hazırlık, adımlar ve bitiş. Durum bellekte tutulur; ev üzerindeki bütün
+ * değişiklikler simülasyon motorunun iş parçacığında yapılır.
+ */
+@Service
+@ConditionalOnProperty(name = "homepilot.demo.enabled", havingValue = "true")
+@EnableConfigurationProperties(DemoProperties.class)
+public class DemoService {
+
+    static final String PREFIX = "Sunum: ";
+    static final String NOT_STARTED = "Sunum başlatılmadı";
+    static final String MEMBER_USERNAME = "uye";
+    static final LocalTime START_TIME = LocalTime.of(17, 55);
+    static final long SEED = 42;
+
+    private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
+
+    private final SimulationTicker ticker;
+    private final HomeState home;
+    private final DeviceRepository devices;
+    private final RuleRepository rules;
+    private final AutomationEngine automation;
+    private final UserRepository users;
+    private final PasswordEncoder encoder;
+    private final ObjectMapper mapper;
+    private final EventBus bus;
+    private final DemoProperties props;
+
+    private boolean active;
+    private int step;
+
+    public DemoService(
+            SimulationTicker ticker,
+            HomeState home,
+            DeviceRepository devices,
+            RuleRepository rules,
+            AutomationEngine automation,
+            UserRepository users,
+            PasswordEncoder encoder,
+            ObjectMapper mapper,
+            EventBus bus,
+            DemoProperties props) {
+        this.ticker = ticker;
+        this.home = home;
+        this.devices = devices;
+        this.rules = rules;
+        this.automation = automation;
+        this.users = users;
+        this.encoder = encoder;
+        this.mapper = mapper;
+        this.bus = bus;
+        this.props = props;
+    }
+
+    public synchronized DemoState state() {
+        return new DemoState(active, step, false, DemoScenario.STEPS);
+    }
+
+    /**
+     * Evi sunumun başlangıç durumuna getirir. Her çağrıda aynı durum (saat yalnızca ileri gider).
+     */
+    public synchronized DemoState start() throws Exception {
+        // 1) Rastgelelik ve simülasyon
+        ticker.setScripted(true);
+        Random random = new Random(SEED);
+        ticker.setRng(random::nextDouble);
+        ticker.updateSettings(new SimulationSettings(1, true, OutdoorProfile.KIS));
+
+        // 2) Kurallar: önceki sunum kuralları silinir, diğerleri kapatılır
+        for (Rule rule : rules.findAll()) {
+            if (rule.name().startsWith(PREFIX)) {
+                rules.delete(rule.id());
+            } else if (rule.enabled()) {
+                rules.setEnabled(rule.id(), false);
+            }
+        }
+        automation.reload();
+
+        // 3) Cihazlar ve sensörler başlangıç değerlerine
+        ticker.runOnEngine(() -> {
+            resetDevices();
+            return null;
+        });
+        for (Map.Entry<String, Double> e : DemoStartState.SENSORS.entrySet()) {
+            ticker.setSensorValue(sensorId(e.getKey()), e.getValue());
+        }
+
+        // 4) Saat
+        ticker.jumpForwardTo(START_TIME);
+
+        // 5) Sunum kuralları; motor yeni kuralları ve karşılaştırma tabanını yükler
+        writeRules();
+        automation.reload();
+
+        // 6) Telefon penceresinin üye hesabı
+        if (users.findByUsername(MEMBER_USERNAME).isEmpty() && !props.memberPassword().isBlank()) {
+            users.insert(
+                    MEMBER_USERNAME, encoder.encode(props.memberPassword()), "Üye", Role.MEMBER);
+        }
+
+        active = true;
+        step = 0;
+        return publish();
+    }
+
+    public synchronized DemoState next() throws Exception {
+        throw new ConflictException(NOT_STARTED);
+    }
+
+    public synchronized DemoState stop() throws Exception {
+        active = false;
+        return publish();
+    }
+
+    /** Yalnızca motor iş parçacığında. */
+    private void resetDevices() {
+        Instant now = Instant.now();
+        for (Device d : home.snapshot()) {
+            JsonNode start = mapper.readTree(DemoStartState.DEVICES.get(d.name()));
+            if (start == null || start.equals(d.state())) {
+                continue;
+            }
+            if (devices.updateState(d.id(), start, d.version(), now) == 0) {
+                throw new IllegalStateException("Cihaz durumu yazılamadı: " + d.name());
+            }
+            Device updated = d.withState(start, d.version() + 1, now);
+            home.put(updated);
+            bus.publish(new DeviceUpdatedEvent(DeviceDto.from(updated)));
+        }
+    }
+
+    private void writeRules() {
+        long salonLamp = deviceId("Salon Lambası");
+        long corridorLamp = deviceId("Koridor Lambası");
+        long salonAc = deviceId("Salon Kliması");
+        rules.insert(
+                new RuleRequest(
+                        PREFIX + "Akşam ışıkları",
+                        true,
+                        new Trigger.Time("18:00", Set.of()),
+                        List.of(),
+                        List.of(
+                                new Action.DeviceCommand(
+                                        salonLamp, "SET_POWER", JSON.booleanNode(true)),
+                                new Action.DeviceCommand(
+                                        corridorLamp, "SET_POWER", JSON.booleanNode(true)),
+                                new Action.Notify(
+                                        "Akşam oldu, salon ve koridor ışıkları yandı",
+                                        Action.Level.INFO)),
+                        60));
+        rules.insert(
+                new RuleRequest(
+                        PREFIX + "Koridorda hareket",
+                        true,
+                        new Trigger.SensorThreshold(sensorId("Koridor Hareket"), Op.GT, 0.5),
+                        List.of(),
+                        List.of(
+                                new Action.Notify(
+                                        "Koridorda hareket algılandı", Action.Level.WARNING)),
+                        60));
+        rules.insert(
+                new RuleRequest(
+                        PREFIX + "Salon soğudu",
+                        true,
+                        new Trigger.SensorThreshold(sensorId("Salon Sıcaklığı"), Op.LT, 19),
+                        List.of(),
+                        List.of(
+                                new Action.DeviceCommand(
+                                        salonAc, "SET_MODE", JSON.stringNode("HEAT")),
+                                new Action.DeviceCommand(
+                                        salonAc, "SET_TARGET_TEMP", JSON.numberNode(22.0)),
+                                new Action.Notify(
+                                        "Salon 19 °C'nin altına indi, klima ısıtmaya alındı",
+                                        Action.Level.INFO)),
+                        60));
+    }
+
+    long deviceId(String name) {
+        return home.snapshot().stream()
+                .filter(d -> d.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Cihaz yok: " + name))
+                .id();
+    }
+
+    long sensorId(String name) {
+        return home.sensors().stream()
+                .filter(s -> s.name().equals(name))
+                .map(Sensor::id)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("Sensör yok: " + name));
+    }
+
+    private DemoState publish() {
+        DemoState s = state();
+        bus.publish(new DemoUpdatedEvent(s));
+        return s;
+    }
+}
