@@ -25,6 +25,7 @@ class DeviceCommandApiTest extends ApiTest {
     @Autowired JdbcClient jdbc;
     @Autowired HomeState homeState;
     @Autowired DeviceRepository repository;
+    @Autowired com.homepilot.sensor.SensorRepository sensorRepository;
 
     long deviceId(String name) {
         return jdbc.sql("select id from devices where name = :n").param("n", name).query(Long.class).single();
@@ -107,7 +108,7 @@ class DeviceCommandApiTest extends ApiTest {
         long id = deviceId("Salon Perdesi");
         command(s, id, "{\"action\":\"SET_POSITION\",\"value\":42}").andExpect(status().isOk());
 
-        HomeState reloaded = new HomeState(repository);
+        HomeState reloaded = new HomeState(repository, sensorRepository);
         reloaded.load();
         Device d = reloaded.get(id).orElseThrow();
         assertThat(d.state().get("position").asInt()).isEqualTo(42);
