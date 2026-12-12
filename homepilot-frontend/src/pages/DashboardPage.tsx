@@ -1,6 +1,7 @@
 import { Header } from '../components/Header'
 import { DeviceCard } from '../features/devices/DeviceCard'
 import { useRooms } from '../features/devices/useRooms'
+import { HouseView } from '../features/house3d/HouseView'
 import { SceneBar } from '../features/scenes/SceneBar'
 import { HouseSummary } from '../features/sensors/HouseSummary'
 import { SensorChips } from '../features/sensors/SensorChips'
@@ -13,6 +14,7 @@ export function DashboardPage() {
       <Header />
       <main className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-8">
         <HouseSummary />
+        {rooms && rooms.length > 0 && <HouseView rooms={rooms} />}
         <SceneBar />
         {isPending && <p className="text-neutral-500">Ev yükleniyor…</p>}
         {isError && (
@@ -24,10 +26,15 @@ export function DashboardPage() {
           </div>
         )}
         {rooms?.length === 0 && <p className="text-neutral-500">Henüz oda tanımlanmamış</p>}
-        {rooms?.map((room) => {
+        {rooms?.map((room, index) => {
           const roomTemp = room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
           return (
-            <section key={room.id} aria-labelledby={`room-${room.id}`} className="space-y-4">
+            <section
+              key={room.id}
+              aria-labelledby={`room-${room.id}`}
+              className="rise space-y-4"
+              style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
+            >
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
                 <h2 id={`room-${room.id}`} className="text-lg font-medium text-neutral-900">
                   {room.name}
