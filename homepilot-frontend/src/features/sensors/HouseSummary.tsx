@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AnimatedNumber } from '../../components/AnimatedNumber'
 import { formatNumber, useSensors } from './useSensors'
 import { useSimulation } from './useSimulation'
 
@@ -34,7 +35,9 @@ export function HouseSummary() {
       className="grid grid-cols-1 divide-y divide-neutral-900/8 rounded-xl border border-neutral-900/8 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0"
     >
       <Stat label="Dış sıcaklık">{outdoor ? `${formatNumber(outdoor.value, 1)} °C` : '—'}</Stat>
-      <Stat label="Toplam güç">{power ? `${formatNumber(power.value, 0)} W` : '—'}</Stat>
+      <Stat label="Toplam güç">
+        {power ? <AnimatedNumber value={power.value} format={(n) => `${formatNumber(n, 0)} W`} /> : '—'}
+      </Stat>
       <Stat
         label="Simülasyon saati"
         meta={
