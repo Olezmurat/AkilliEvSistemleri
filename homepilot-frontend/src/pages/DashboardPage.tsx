@@ -1,3 +1,4 @@
+import { BlurFade } from '@/components/ui/blur-fade'
 import { Header } from '../components/Header'
 import { DeviceCard } from '../features/devices/DeviceCard'
 import { useRooms } from '../features/devices/useRooms'
@@ -29,28 +30,26 @@ export function DashboardPage() {
         {rooms?.map((room, index) => {
           const roomTemp = room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
           return (
-            <section
-              key={room.id}
-              aria-labelledby={`room-${room.id}`}
-              className="rise space-y-4"
-              style={{ animationDelay: `${Math.min(index, 6) * 60}ms` }}
-            >
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                <h2 id={`room-${room.id}`} className="text-lg font-medium text-neutral-900">
-                  {room.name}
-                </h2>
-                <SensorChips sensors={room.sensors} />
-              </div>
-              {room.devices.length === 0 ? (
-                <p className="text-sm text-neutral-500">Bu odada cihaz yok</p>
-              ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                  {room.devices.map((device) => (
-                    <DeviceCard key={device.id} device={device} roomTemp={roomTemp} />
-                  ))}
+            // Magic UI BlurFade: oda bölümleri ekrana girerken bulanıktan netleşerek yükselir
+            <BlurFade key={room.id} inView delay={Math.min(index, 4) * 0.05} offset={8}>
+              <section aria-labelledby={`room-${room.id}`} className="space-y-4">
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                  <h2 id={`room-${room.id}`} className="text-lg font-medium text-neutral-900">
+                    {room.name}
+                  </h2>
+                  <SensorChips sensors={room.sensors} />
                 </div>
-              )}
-            </section>
+                {room.devices.length === 0 ? (
+                  <p className="text-sm text-neutral-500">Bu odada cihaz yok</p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                    {room.devices.map((device) => (
+                      <DeviceCard key={device.id} device={device} roomTemp={roomTemp} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </BlurFade>
           )
         })}
       </main>

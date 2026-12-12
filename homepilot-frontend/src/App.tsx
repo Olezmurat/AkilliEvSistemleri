@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
+import { MotionConfig } from 'motion/react'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router'
 import { createQueryClient } from './queryClient'
 import { ToastProvider } from './components/Toaster'
@@ -73,12 +74,15 @@ const queryClient = createQueryClient()
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ToastProvider>
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </ToastProvider>
-    </QueryClientProvider>
+    // Hareket azaltma açıksa Magic UI animasyonları yer değiştirmeden yalnızca solar
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <ToastProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </ToastProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   )
 }
