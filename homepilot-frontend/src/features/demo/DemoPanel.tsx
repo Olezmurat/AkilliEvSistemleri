@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BorderBeam } from '@/components/ui/border-beam'
 import { useToast } from '../../components/toast'
 import { useDemo } from './useDemo'
 
@@ -50,8 +51,12 @@ export function DemoPanel() {
   return (
     <section
       aria-label="Sunum"
-      className="fixed inset-x-4 top-4 z-40 rounded-xl sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:w-80 border border-neutral-900/10 bg-white p-4 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+      className="fixed inset-x-4 top-4 z-40 overflow-hidden rounded-xl sm:inset-x-auto sm:top-auto sm:bottom-4 sm:left-4 sm:w-80 border border-neutral-900/10 bg-white p-4 text-sm shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
     >
+      {/* Magic UI Border Beam: adım çalışırken panelin kenarında amber bir ışık dolaşır */}
+      {state.running && (
+        <BorderBeam size={70} duration={3} colorFrom="#f59e0b" colorTo="#fde68a" borderWidth={1.5} />
+      )}
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-xs text-neutral-500 tabular-nums">
           {state.step === 0 ? 'Hazır' : `${state.step}/${total}`}

@@ -7,6 +7,7 @@ import { useSimulation } from '../sensors/useSimulation'
 import { useTheme } from '../theme/useTheme'
 import { daylightAt } from './daylight'
 import { quickAction } from './quickAction'
+import ShinyText from '@/components/ShinyText'
 
 // three.js büyük: yalnızca 3D görünüm açılınca indirilir.
 const House3D = lazy(() => import('./House3D'))
@@ -104,12 +105,18 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
       </div>
       {open && (
         <div
-          className="relative h-[340px] border-t border-neutral-900/8 transition-[background-color] duration-1000 ease-out sm:h-[460px]"
+          className="relative isolate h-[340px] border-t border-neutral-900/8 transition-[background-color] duration-1000 ease-out sm:h-[460px]"
           style={{
             backgroundColor: `color-mix(in oklab, #12141b ${Math.round(night * 88)}%, var(--color-neutral-100))`,
           }}
         >
-          <Suspense fallback={<p className="p-6 text-sm text-neutral-500">3D ev hazırlanıyor…</p>}>
+          <Suspense
+            fallback={
+              <p className="p-6 text-sm">
+                <ShinyText text="3D ev hazırlanıyor…" color="#8a8a90" shineColor="#f59e0b" speed={1.6} />
+              </p>
+            }
+          >
             <House3D
               rooms={rooms}
               theme={resolved}

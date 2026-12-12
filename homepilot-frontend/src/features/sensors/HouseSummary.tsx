@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
-import { AnimatedNumber } from '../../components/AnimatedNumber'
-import { formatNumber, useSensors } from './useSensors'
+import { useState, type ReactNode } from 'react'
+import { NumberTicker } from '@/components/ui/number-ticker'
+import { useSensors } from './useSensors'
 import { useSimulation } from './useSimulation'
 
 const timeFormat = new Intl.DateTimeFormat('tr-TR', {
@@ -21,6 +21,12 @@ function Stat({ label, meta, children }: { label: string; meta?: ReactNode; chil
   )
 }
 
+/** Canlı değer: ilk görünen değer olduğu gibi yazılır, sonraki değişikliklerde yeni değere akar (Magic UI). */
+function Live({ value, decimals, unit }: { value: number; decimals: number; unit: string }) {
+  const [first] = useState(value)
+  return <NumberTicker value={value} startValue={first} decimalPlaces={decimals} suffix={unit} />
+}
+
 /** Evin geneli: dış sıcaklık, anlık toplam güç ve simüle saat. */
 export function HouseSummary() {
   const { data: sensors } = useSensors()
@@ -34,10 +40,10 @@ export function HouseSummary() {
       aria-label="Ev özeti"
       className="grid grid-cols-1 divide-y divide-neutral-900/8 rounded-xl border border-neutral-900/8 bg-white sm:grid-cols-3 sm:divide-x sm:divide-y-0"
     >
-      <Stat label="Dış sıcaklık">{outdoor ? `${formatNumber(outdoor.value, 1)} °C` : '—'}</Stat>
-      <Stat label="Toplam güç">
-        {power ? <AnimatedNumber value={power.value} format={(n) => `${formatNumber(n, 0)} W`} /> : '—'}
+      <Stat label="Dış sıcaklık">
+        {outdoor ? <Live value={outdoor.value} decimals={1} unit=" °C" /> : '—'}
       </Stat>
+      <Stat label="Toplam güç">{power ? <Live value={power.value} decimals={0} unit=" W" /> : '—'}</Stat>
       <Stat
         label="Simülasyon saati"
         meta={
