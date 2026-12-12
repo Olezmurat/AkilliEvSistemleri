@@ -7,7 +7,7 @@ import { LockControl } from './controls/LockControl'
 import { PlugControl } from './controls/PlugControl'
 import { ThermostatControl } from './controls/ThermostatControl'
 import type { Send } from './controls/shared'
-import { hvacStatus } from './hvac'
+import { isLit } from './lit'
 
 const ICONS: Record<DeviceType, LucideIcon> = {
   LIGHT: Lightbulb,
@@ -15,27 +15,6 @@ const ICONS: Record<DeviceType, LucideIcon> = {
   CURTAIN: Blinds,
   PLUG: Plug,
   LOCK: DoorClosed,
-}
-
-/**
- * "Işık yanıyor": cihaz şu an enerji harcıyor mu (lamba/priz açık, klima çalışıyor).
- * Perde ve kilit hiç yanmaz; açık bir kapı "aydınlık" görünmemeli.
- */
-function isLit(device: Device, roomTemp?: number): boolean {
-  switch (device.type) {
-    case 'LIGHT':
-    case 'PLUG':
-      return device.state.on
-    case 'THERMOSTAT': {
-      const { mode, targetTemp } = device.state
-      if (roomTemp === undefined) return mode !== 'OFF'
-      const status = hvacStatus(roomTemp, mode, targetTemp)
-      return status === 'Isıtıyor' || status === 'Soğutuyor'
-    }
-    case 'CURTAIN':
-    case 'LOCK':
-      return false
-  }
 }
 
 function Control({ device, roomTemp, send }: { device: Device; roomTemp?: number; send: Send }) {
