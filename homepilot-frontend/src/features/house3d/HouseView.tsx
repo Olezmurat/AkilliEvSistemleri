@@ -1,11 +1,14 @@
-import { lazy, Suspense, useState, useSyncExternalStore } from 'react'
-import { Box, ChevronDown } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
+import { Box, ChevronDown, X } from 'lucide-react'
 import type { Device, Room } from '../../api/types'
+import { Segmented } from '../../components/Segmented'
 import { useToast } from '../../components/toast'
+import { DeviceCard } from '../devices/DeviceCard'
 import { useDeviceCommand } from '../devices/useDeviceCommand'
 import { useSimulation } from '../sensors/useSimulation'
 import { useTheme } from '../theme/useTheme'
 import { daylightAt } from './daylight'
+import { heatColor, type ViewMode } from './insights'
 import { quickAction } from './quickAction'
 import ShinyText from '@/components/ShinyText'
 
@@ -13,6 +16,68 @@ import ShinyText from '@/components/ShinyText'
 const House3D = lazy(() => import('./House3D'))
 
 const STORAGE_KEY = 'homepilot-3d'
+
+const MODES: { value: ViewMode; label: string }[] = [
+  { value: 'normal', label: 'Ev' },
+  { value: 'heat', label: 'Sıcaklık' },
+  { value: 'energy', label: 'Enerji' },
+]
+
+/** Sıcaklık haritasının renk ölçeği (16–26 °C). */
+function HeatLegend() {
+  const stops = [16, 18.5, 21, 23.5, 26].map(heatColor).join(', ')
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-4 rounded-lg bg-white/90 px-3 py-2 text-[11px] text-neutral-600 shadow-sm backdrop-blur-sm">
+      <div
+        className="h-1.5 w-40 rounded-full"
+        style={{ background: `linear-gradient(to right, ${stops})` }}
+      />
+      <div className="mt-1 flex justify-between font-mono tabular-nums">
+        <span>16°</span>
+        <span>21°</span>
+        <span>26°</span>
+      </div>
+    </div>
+  )
+}
+
+/** Seçili odanın cihazları: 3D sahnenin yanında açılan panel, kartlar panodakilerle aynı. */
+function RoomPanel({ room, onClose }: { room: Room; onClose: () => void }) {
+  const temp = room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <aside
+      aria-label={`${room.name} cihazları`}
+      className="rise absolute inset-x-3 bottom-3 z-30 flex max-h-[60%] flex-col overflow-hidden rounded-xl border border-neutral-900/10 bg-neutral-50/95 shadow-[0_8px_24px_rgba(0,0,0,0.14)] backdrop-blur-md sm:inset-x-auto sm:top-3 sm:right-3 sm:max-h-none sm:w-80"
+    >
+      <div className="flex items-center gap-2 border-b border-neutral-900/8 px-4 py-3">
+        <h3 className="flex-1 font-medium text-neutral-900">{room.name}</h3>
+        {temp !== undefined && (
+          <span className="font-mono text-xs text-neutral-500 tabular-nums">{temp.toFixed(1)} °C</span>
+        )}
+        <button
+          type="button"
+          aria-label="Odayı kapat"
+          onClick={onClose}
+          className="rounded-md p-1 text-neutral-500 hover:bg-neutral-900/6 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-neutral-900"
+        >
+          <X size={16} aria-hidden />
+        </button>
+      </div>
+      <div className="space-y-3 overflow-y-auto p-3">
+        {room.devices.length === 0 ? (
+          <p className="text-sm text-neutral-500">Bu odada cihaz yok</p>
+        ) : (
+          room.devices.map((d) => <DeviceCard key={d.id} device={d} roomTemp={temp} />)
+        )}
+      </div>
+    </aside>
+  )
+}
 
 let webgl: boolean | undefined
 /** Tarayıcı WebGL çizebiliyor mu (test ortamında ve eski cihazlarda çizemez). */
@@ -53,6 +118,9 @@ function readOpen() {
 /** Panodaki canlı 3D ev: cihazlar odalarında, durumları anlık; cihaza tıklamak onu açar/kapatır. */
 export function HouseView({ rooms }: { rooms: Room[] }) {
   const [open, setOpen] = useState(readOpen)
+  const [mode, setMode] = useState<ViewMode>('normal')
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const selected = rooms.find((r) => r.id === selectedId)
   const { resolved } = useTheme()
   const { data: sim } = useSimulation()
   const reducedMotion = useReducedMotion()
@@ -85,9 +153,12 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
         <Box size={16} aria-hidden className="text-neutral-500" />
         <h2 className="flex-1 text-[15px] font-medium text-neutral-900">Ev</h2>
         {open && (
-          <p className="hidden text-xs text-neutral-500 md:block">
-            Sürükle: döndür · Tekerlek: yakınlaştır · Cihaza tıkla: aç/kapat
-          </p>
+          <>
+            <p className="hidden text-xs text-neutral-500 xl:block">
+              Sürükle: döndür · Tekerlek: yakınlaştır · Odaya tıkla: yaklaş · Cihaza tıkla: aç/kapat
+            </p>
+            <Segmented label="Görünüm" options={MODES} value={mode} onChange={setMode} />
+          </>
         )}
         <button
           type="button"
@@ -120,12 +191,17 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
             <House3D
               rooms={rooms}
               theme={resolved}
-              daylight={daylight}
+              simTime={sim?.simTime}
+              mode={mode}
+              selectedRoomId={selected ? selected.id : null}
+              onSelectRoom={setSelectedId}
               reducedMotion={reducedMotion}
               onDeviceClick={onDeviceClick}
             />
           </Suspense>
-          {night > 0.5 && (
+          {mode === 'heat' && <HeatLegend />}
+          {selected && <RoomPanel room={selected} onClose={() => setSelectedId(null)} />}
+          {night > 0.5 && !selected && (
             <span className="pointer-events-none absolute top-3 right-4 rounded-full bg-black/40 px-2.5 py-1 text-[11px] text-white/80">
               Gece
             </span>

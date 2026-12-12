@@ -59,7 +59,7 @@ export interface Placement {
 
 /**
  * Cihazları odanın içine türüne göre yerleştirir: lamba odanın ortasına yakın, klima arka duvara,
- * perde pencereye (salonda sol, diğerlerinde arka dış duvar), priz cihazı ön duvar önüne, kilit kapıya.
+ * perde pencereye (salonda sol, diğerlerinde arka dış duvar), priz cihazı arka duvar önüne, kilit kapıya.
  * Aynı türden birden fazla cihaz varsa yan yana kaydırılır.
  */
 export function placeDevices(placed: PlacedRoom): Map<number, Placement> {
@@ -112,7 +112,8 @@ function placeOne(device: Device, f: Frame): Placement {
         ? { position: [f.left + 0.06, 0, f.cz + 0.5 + f.shift], rotationY: Math.PI / 2 }
         : { position: [f.cx - 1 + f.shift, 0, f.back + 0.06], rotationY: 0 }
     case 'PLUG':
-      return { position: [f.cx + f.shift, 0, f.front - 0.5], rotationY: Math.PI }
+      // Arka duvar önünde, odaya (kameraya) bakar: TV ekranı ve kahve makinesinin ışığı görünür.
+      return { position: [f.cx + f.shift, 0, f.back + 0.5], rotationY: 0 }
     case 'LOCK':
       return { position: [f.cx + f.shift, 0, f.front], rotationY: 0 }
   }
