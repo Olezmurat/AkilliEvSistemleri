@@ -27,3 +27,35 @@ if (!('EventSource' in globalThis)) {
     configurable: true,
   })
 }
+
+// jsdom'da IntersectionObserver yok; Magic UI (sayaç, BlurFade) "ekranda mı" diye sorar. Test ortamında
+// her öğe hemen ekranda sayılır.
+if (!('IntersectionObserver' in globalThis)) {
+  class VisibleIntersectionObserver {
+    readonly root = null
+    readonly rootMargin = '0px'
+    readonly thresholds = [0]
+    private readonly callback: IntersectionObserverCallback
+    constructor(callback: IntersectionObserverCallback) {
+      this.callback = callback
+    }
+    observe(target: Element) {
+      // Gerçek tarayıcı gibi eşzamansız bildirir
+      queueMicrotask(() =>
+        this.callback(
+          [{ isIntersecting: true, target, intersectionRatio: 1 } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver,
+        ),
+      )
+    }
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return []
+    }
+  }
+  Object.defineProperty(globalThis, 'IntersectionObserver', {
+    value: VisibleIntersectionObserver,
+    writable: true,
+  })
+}
