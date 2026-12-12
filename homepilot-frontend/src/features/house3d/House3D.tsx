@@ -1,26 +1,34 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Html, OrbitControls } from '@react-three/drei'
-import gsap from 'gsap'
+import { CameraControls, CameraControlsImpl, Html, PerformanceMonitor } from '@react-three/drei'
+import { Bloom, EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
+import { ToneMappingMode } from 'postprocessing'
 import * as THREE from 'three'
 import type { Device, Room } from '../../api/types'
-import { hvacStatus } from '../devices/hvac'
+import { daylightAt, skyAt } from './daylight'
+import { DeviceModel } from './DeviceModels'
+import { Furniture } from './Furniture'
+import { FURNITURE, type FurniturePalette } from './furniturePalette'
+import { devicePowerW, heatColor, type ViewMode } from './insights'
 import { HOUSE, placeDevices, placeRooms, type Placement, type PlacedRoom } from './layout'
 import { describeQuick } from './quickAction'
+import { floorKindOf, tileTexture, woodTexture } from './textures'
 
 /** Sahnenin renkleri: arayüzün grafit yönü, tek vurgu amber lamba ışığı. */
 const PALETTE = {
   light: {
-    floor: '#e9e9ec',
-    floorLit: '#f3e6cc',
+    floorTint: '#ffffff',
+    floorLitTint: '#fff1d6',
+    floorPlain: '#e9e9ec',
     wall: '#fbfbfb',
     wallTop: '#d4d4d8',
     wood: '#a8a29e',
     ground: '#d8d8dc',
   },
   dark: {
-    floor: '#2a2a2e',
-    floorLit: '#3a3226',
+    floorTint: '#6b6b72',
+    floorLitTint: '#8a7558',
+    floorPlain: '#2a2a2e',
     wall: '#3a3a40',
     wallTop: '#55555c',
     wood: '#57534e',
@@ -29,49 +37,62 @@ const PALETTE = {
 } as const
 type Palette = (typeof PALETTE)[keyof typeof PALETTE]
 
-const LAMP = '#f59e0b'
-const HEAT = '#f97316'
-const COOL = '#38bdf8'
+const AMBER = '#f59e0b'
 const TALL = 2.4
 const LOW = 0.9
 const T = 0.1
+const nf = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 })
 
 export interface House3DProps {
   rooms: Room[]
   theme: 'light' | 'dark'
-  /** 0 gece, 1 gündüz (simülasyon saatinden) */
-  daylight: number
+  simTime: string | undefined
   reducedMotion: boolean
+  mode: ViewMode
+  selectedRoomId: number | null
+  onSelectRoom: (roomId: number | null) => void
   onDeviceClick: (device: Device) => void
 }
 
-export default function House3D({ rooms, theme, daylight, reducedMotion, onDeviceClick }: House3DProps) {
+export default function House3D(props: House3DProps) {
+  const { rooms, theme, simTime, reducedMotion, mode, selectedRoomId, onSelectRoom, onDeviceClick } = props
   const overlay = useRef<HTMLDivElement>(null)
+  const [effects, setEffects] = useState(true)
   const palette = PALETTE[theme]
+  const furniture = FURNITURE[theme]
   const placed = useMemo(() => placeRooms(rooms), [rooms])
+  const selected = placed.find((p) => p.room.id === selectedRoomId)
+  const night = daylightAt(simTime) < 0.35
 
   return (
     <div className="relative h-full w-full">
       <Canvas
+        frameloop="demand"
         shadows="percentage"
         dpr={[1, 2]}
         camera={{ position: [9, 9.5, 11], fov: 38 }}
-        gl={{ antialias: true }}
+        gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
-        <Lights daylight={daylight} />
-        <Intro skip={reducedMotion} />
-        {/* Evin oturduğu taban */}
+        {/* yavaş cihazda efektler kapanır */}
+        <PerformanceMonitor onDecline={() => setEffects(false)} />
+        <SkyLights simTime={simTime} />
+        <CameraRig focus={selected?.center ?? null} skipIntro={reducedMotion} />
         <mesh position={[0, -0.12, 0]} receiveShadow>
           <boxGeometry args={[HOUSE.w + 0.8, 0.12, HOUSE.d + 0.8]} />
           <meshStandardMaterial color={palette.ground} roughness={1} />
         </mesh>
+        <Floors placed={placed} palette={palette} mode={mode} selectedId={selectedRoomId} />
         {placed.map((p) => (
           <RoomShell
             key={p.room.id}
             placed={p}
             palette={palette}
+            furniture={furniture}
             overlay={overlay}
+            mode={mode}
+            dimmed={selected !== undefined && selected !== p}
             reducedMotion={reducedMotion}
+            onSelect={() => onSelectRoom(p.room.id === selectedRoomId ? null : p.room.id)}
           />
         ))}
         <OuterWalls palette={palette} hasDoor={rooms.some((r) => r.name === 'Koridor')} />
@@ -81,19 +102,23 @@ export default function House3D({ rooms, theme, daylight, reducedMotion, onDevic
             placed={p}
             palette={palette}
             overlay={overlay}
+            mode={mode}
             reducedMotion={reducedMotion}
             onDeviceClick={onDeviceClick}
           />
         ))}
-        <OrbitControls
-          makeDefault
-          target={[0, 0, 0.3]}
-          minDistance={7}
-          maxDistance={26}
-          maxPolarAngle={Math.PI / 2.25}
-          enablePan={false}
-          dampingFactor={0.08}
-        />
+        {effects && (
+          <EffectComposer multisampling={4}>
+            <N8AO halfRes quality="medium" aoRadius={0.9} intensity={1.8} distanceFalloff={0.8} />
+            <Bloom
+              mipmapBlur
+              luminanceThreshold={1}
+              luminanceSmoothing={0.15}
+              intensity={night ? 1.3 : 0.45}
+            />
+            <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
+          </EffectComposer>
+        )}
       </Canvas>
       {/* drei Html etiketleri bu katmana çizilir (React 19 ile aynı anda açılan Canvas'ta boş kalmasınlar diye) */}
       <div ref={overlay} className="pointer-events-none absolute inset-0 overflow-hidden" />
@@ -101,41 +126,192 @@ export default function House3D({ rooms, theme, daylight, reducedMotion, onDevic
   )
 }
 
-function Lights({ daylight }: { daylight: number }) {
-  const d = daylight
+/** Güneş simülasyon saatine göre doğudan batıya geçer; gece soğuk ay ışığı. */
+function SkyLights({ simTime }: { simTime: string | undefined }) {
+  const sky = skyAt(simTime)
+  const day = daylightAt(simTime)
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#b7b2a8', 0.25 + 0.95 * d]} />
+      <hemisphereLight args={[day > 0.3 ? '#ffffff' : '#c7d2ea', '#8f8a80', 0.5 + 0.7 * day]} />
       <directionalLight
-        position={[6, 12, 8]}
-        intensity={0.15 + 2.1 * d}
-        color={d > 0.5 ? '#fff6e8' : '#9fb3d9'}
+        position={sky.position}
+        intensity={sky.intensity}
+        color={sky.color}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-radius={4}
         shadow-camera-left={-9}
         shadow-camera-right={9}
         shadow-camera-top={9}
         shadow-camera-bottom={-9}
-        shadow-bias={-0.0005}
+        shadow-camera-far={40}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
       />
     </>
   )
 }
 
-/** Açılışta kamera evin üstünden süzülerek yerine iner (hareket azaltma açıksa doğrudan yerinde). */
-function Intro({ skip }: { skip: boolean }) {
-  const camera = useThree((s) => s.camera)
+const { ACTION } = CameraControlsImpl
+
+/**
+ * Kamera: açılışta evin üstünden süzülerek iner, bir oda seçilince o odaya yaklaşır, seçim kalkınca
+ * bütün evi gösterir. Dar ekranda (dikey) bütün ev sığsın diye daha uzaktan bakar.
+ */
+function CameraRig({ focus, skipIntro }: { focus: [number, number] | null; skipIntro: boolean }) {
+  const ref = useRef<CameraControlsImpl>(null)
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height))
+  const far = aspect < 0.9 ? 1.75 : aspect < 1.4 ? 1.35 : 1
+  const intro = useRef(!skipIntro)
+  const fx = focus?.[0]
+  const fz = focus?.[1]
+
   useEffect(() => {
-    if (skip) return
-    const to = camera.position.clone()
-    camera.position.set(2, 22, 20)
-    const tween = gsap.to(camera.position, { x: to.x, y: to.y, z: to.z, duration: 1.8, ease: 'power3.out' })
-    return () => {
-      tween.kill()
-      camera.position.copy(to)
+    const c = ref.current
+    if (!c) return
+    const animate = !skipIntro
+    if (fx !== undefined && fz !== undefined) {
+      // Sağda oda paneli açık: hedef sağa kayar ki oda panelin solunda kalsın.
+      const shift = 1.3 * far
+      void c.setLookAt(fx + shift + 3.6 * far, 6.2 * far, fz + 5.8 * far, fx + shift, 0.2, fz, animate)
+      return
     }
-  }, [camera, skip])
-  return null
+    if (intro.current) {
+      intro.current = false
+      void c.setLookAt(2, 22, 20, 0, 0, 0.3, false)
+    }
+    void c.setLookAt(9 * far, 9.5 * far, 11 * far, 0, 0, 0.3, animate)
+  }, [fx, fz, far, skipIntro])
+
+  return (
+    <CameraControls
+      ref={ref}
+      makeDefault
+      minDistance={3.5}
+      maxDistance={32}
+      maxPolarAngle={Math.PI / 2.2}
+      smoothTime={0.6}
+      dollyToCursor={false}
+      mouseButtons={{ left: ACTION.ROTATE, middle: ACTION.DOLLY, right: ACTION.NONE, wheel: ACTION.DOLLY }}
+      touches={{ one: ACTION.TOUCH_ROTATE, two: ACTION.TOUCH_DOLLY, three: ACTION.NONE }}
+    />
+  )
+}
+
+/** İmleç: üstünde durulan tıklanabilir şey sayısı sıfırdan büyükse el işareti. */
+let hoverCount = 0
+function hoverChange(delta: 1 | -1) {
+  hoverCount = Math.max(0, hoverCount + delta)
+  document.body.style.cursor = hoverCount > 0 ? 'pointer' : ''
+}
+function useHoverCursor(hovered: boolean) {
+  useEffect(() => {
+    if (!hovered) return
+    hoverChange(1)
+    return () => hoverChange(-1)
+  }, [hovered])
+}
+
+function roomTemp(room: Room) {
+  return room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
+}
+
+/** Zeminler: parke ya da fayans; sıcaklık haritasında odanın sıcaklığına göre maviden turuncuya. */
+function Floors({
+  placed,
+  palette,
+  mode,
+  selectedId,
+}: {
+  placed: PlacedRoom[]
+  palette: Palette
+  mode: ViewMode
+  selectedId: number | null
+}) {
+  const base = useMemo(() => ({ wood: woodTexture(), tile: tileTexture() }), [])
+  useEffect(() => () => Object.values(base).forEach((t) => t.dispose()), [base])
+
+  return (
+    <>
+      {placed.map(({ room, rect, center }) => {
+        const kind = floorKindOf(room.name)
+        const temp = roomTemp(room)
+        const lit = room.devices.some((d) => d.type === 'LIGHT' && d.state.on)
+        const heat = mode === 'heat'
+        const color = heat
+          ? temp !== undefined
+            ? heatColor(temp)
+            : palette.floorPlain
+          : lit
+            ? palette.floorLitTint
+            : palette.floorTint
+        return (
+          <group key={room.id}>
+            <FloorSlab
+              texture={heat ? null : base[kind]}
+              repeat={kind === 'wood' ? [rect.w / 2.2, rect.d / 2.2] : [rect.w / 1.6, rect.d / 1.6]}
+              size={[rect.w, rect.d]}
+              position={center}
+              color={color}
+            />
+            {room.id === selectedId && <SelectionOutline size={[rect.w, rect.d]} center={center} />}
+          </group>
+        )
+      })}
+    </>
+  )
+}
+
+function FloorSlab({
+  texture,
+  repeat,
+  size,
+  position,
+  color,
+}: {
+  texture: THREE.Texture | null
+  repeat: [number, number]
+  size: [number, number]
+  position: [number, number]
+  color: string
+}) {
+  // Her oda dokunun kendi kopyasını kullanır: tekrar sayısı oda boyutuna göre.
+  const map = useMemo(() => {
+    if (!texture) return null
+    const t = texture.clone()
+    t.repeat.set(repeat[0], repeat[1])
+    t.needsUpdate = true
+    return t
+  }, [texture, repeat[0], repeat[1]]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => map?.dispose(), [map])
+  return (
+    <mesh position={[position[0], -0.03, position[1]]} receiveShadow>
+      <boxGeometry args={[size[0], 0.06, size[1]]} />
+      <meshStandardMaterial key={map ? 'map' : 'plain'} map={map} color={color} roughness={map ? 0.7 : 0.9} />
+    </mesh>
+  )
+}
+
+/** Seçili odanın zemin kenarında ince amber çizgi. */
+function SelectionOutline({ size, center }: { size: [number, number]; center: [number, number] }) {
+  const [w, d] = size
+  const [cx, cz] = center
+  const bars: [number, number, number, number][] = [
+    [cx, cz - d / 2 + 0.04, w - 0.1, 0.05],
+    [cx, cz + d / 2 - 0.04, w - 0.1, 0.05],
+    [cx - w / 2 + 0.04, cz, 0.05, d - 0.1],
+    [cx + w / 2 - 0.04, cz, 0.05, d - 0.1],
+  ]
+  return (
+    <>
+      {bars.map(([x, z, bw, bd], i) => (
+        <mesh key={i} position={[x, 0.012, z]}>
+          <boxGeometry args={[bw, 0.01, bd]} />
+          <meshBasicMaterial color={[2.2, 1.4, 0.2]} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
+  )
 }
 
 function Wall({
@@ -187,36 +363,55 @@ function OuterWalls({ palette, hasDoor }: { palette: Palette; hasDoor: boolean }
   )
 }
 
-function roomTemp(room: Room) {
-  return room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
-}
-
-/** Zemin, arka ve sol duvar (dış duvarsa yüksek), hareket halkası ve oda etiketi. */
+/** Odanın duvarları, eşyaları, hareket halkası ve etiketi; odaya tıklamak onu seçer. */
 function RoomShell({
   placed,
   palette,
+  furniture,
   overlay,
+  mode,
+  dimmed,
   reducedMotion,
+  onSelect,
 }: {
   placed: PlacedRoom
   palette: Palette
+  furniture: FurniturePalette
   overlay: RefObject<HTMLDivElement | null>
+  mode: ViewMode
+  dimmed: boolean
   reducedMotion: boolean
+  onSelect: () => void
 }) {
   const { room, rect, center } = placed
   const [cx, cz] = center
   const x0 = cx - rect.w / 2
   const z0 = cz - rect.d / 2
   const outside = rect.z < 0
-  const lit = room.devices.some((d) => d.type === 'LIGHT' && d.state.on)
   const motion = room.sensors.some((s) => s.type === 'MOTION' && s.value > 0)
   const temp = roomTemp(room)
+  const watts = room.devices.reduce((sum, d) => sum + devicePowerW(d, temp), 0)
+  const [hovered, setHovered] = useState(false)
+  useHoverCursor(hovered)
 
   return (
     <group>
-      <mesh position={[cx, -0.03, cz]} receiveShadow>
-        <boxGeometry args={[rect.w, 0.06, rect.d]} />
-        <meshStandardMaterial color={lit ? palette.floorLit : palette.floor} roughness={0.85} />
+      {/* zemin ve eşyalar için tıklama alanı: zeminin hemen üstünde görünmez bir düzlem */}
+      <mesh
+        position={[cx, 0.02, cz]}
+        rotation-x={-Math.PI / 2}
+        onClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation()
+          if (e.delta <= 4) onSelect()
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation()
+          setHovered(true)
+        }}
+        onPointerOut={() => setHovered(false)}
+      >
+        <planeGeometry args={[rect.w, rect.d]} />
+        <meshBasicMaterial transparent opacity={hovered ? 0.06 : 0} color={AMBER} depthWrite={false} />
       </mesh>
       <Wall
         from={[x0, z0]}
@@ -236,9 +431,10 @@ function RoomShell({
           <Wall from={[x0, z0 + rect.d]} to={[x0 + rect.w, z0 + rect.d]} height={LOW} palette={palette} />
         </>
       )}
+      <Furniture name={room.name} x0={x0} z0={z0} w={rect.w} d={rect.d} p={furniture} />
       {motion && (
         <MotionRing
-          position={[cx, 0.01, cz]}
+          position={[cx, 0.015, cz]}
           radius={Math.min(rect.w, rect.d) * 0.32}
           animate={!reducedMotion}
         />
@@ -249,11 +445,17 @@ function RoomShell({
         portal={overlay as RefObject<HTMLElement>}
         zIndexRange={[10, 0]}
       >
-        <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-900/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium text-neutral-700 shadow-sm backdrop-blur-sm select-none">
+        <div
+          className={`flex items-center gap-1.5 rounded-full border border-neutral-900/10 bg-white/85 px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-neutral-700 shadow-sm backdrop-blur-sm transition-opacity duration-300 select-none ${dimmed ? 'opacity-40' : ''}`}
+        >
           {motion && <span className="size-1.5 rounded-full bg-sky-500" aria-hidden />}
           {room.name}
-          {temp !== undefined && (
-            <span className="font-mono text-neutral-500 tabular-nums">{temp.toFixed(1)}°</span>
+          {mode === 'energy' ? (
+            <span className="font-mono text-lamp-ink tabular-nums">{nf.format(watts)} W</span>
+          ) : (
+            temp !== undefined && (
+              <span className="font-mono text-neutral-500 tabular-nums">{temp.toFixed(1)}°</span>
+            )
           )}
         </div>
       </Html>
@@ -272,11 +474,12 @@ function MotionRing({
   animate: boolean
 }) {
   const ref = useRef<THREE.Mesh>(null)
-  useFrame(({ clock }) => {
+  useFrame(({ clock, invalidate }) => {
     if (!ref.current || !animate) return
     const t = (clock.elapsedTime % 2) / 2
     ref.current.scale.setScalar(0.4 + t * 0.8)
     ;(ref.current.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - t)
+    invalidate()
   })
   return (
     <mesh ref={ref} position={position} rotation-x={-Math.PI / 2}>
@@ -290,12 +493,14 @@ function RoomDevices({
   placed,
   palette,
   overlay,
+  mode,
   reducedMotion,
   onDeviceClick,
 }: {
   placed: PlacedRoom
   palette: Palette
   overlay: RefObject<HTMLDivElement | null>
+  mode: ViewMode
   reducedMotion: boolean
   onDeviceClick: (device: Device) => void
 }) {
@@ -307,7 +512,15 @@ function RoomDevices({
         const place = places.get(device.id)
         if (!place) return null
         return (
-          <Pickable key={device.id} device={device} place={place} overlay={overlay} onClick={onDeviceClick}>
+          <Pickable
+            key={device.id}
+            device={device}
+            place={place}
+            overlay={overlay}
+            watts={mode === 'energy' ? devicePowerW(device, temp) : null}
+            animate={!reducedMotion}
+            onClick={onDeviceClick}
+          >
             <DeviceModel device={device} roomTemp={temp} palette={palette} animate={!reducedMotion} />
           </Pickable>
         )
@@ -324,34 +537,47 @@ const TOOLTIP_Y: Record<Device['type'], number> = {
   LOCK: 1.3,
 }
 
-/** Tıklanabilir cihaz: imleç üstündeyken hafifçe büyür ve adını, durumunu, ipucunu gösterir. */
+const PULSE_Y: Record<Device['type'], number> = {
+  LIGHT: 1.2,
+  THERMOSTAT: 0,
+  CURTAIN: 1.3,
+  PLUG: 0.7,
+  LOCK: 0.6,
+}
+
+/**
+ * Tıklanabilir cihaz: imleç üstündeyken hafifçe büyür ve adını, durumunu, ipucunu gösterir. Durumu
+ * değişince (kullanıcı, sahne ya da otomasyon) etrafında amber bir dalga yayılır. Enerji modunda
+ * harcadığı güç üstünde yazar.
+ */
 function Pickable({
   device,
   place,
   overlay,
+  watts,
+  animate,
   onClick,
   children,
 }: {
   device: Device
   place: Placement
   overlay: RefObject<HTMLDivElement | null>
+  watts: number | null
+  animate: boolean
   onClick: (device: Device) => void
   children: ReactNode
 }) {
   const [hovered, setHovered] = useState(false)
   const group = useRef<THREE.Group>(null)
+  useHoverCursor(hovered)
 
-  useEffect(() => {
-    document.body.style.cursor = hovered ? 'pointer' : ''
-    return () => {
-      document.body.style.cursor = ''
-    }
-  }, [hovered])
-
-  useFrame((_, delta) => {
-    if (!group.current) return
+  useFrame(({ invalidate }, delta) => {
+    const g = group.current
+    if (!g) return
     const target = hovered ? 1.06 : 1
-    group.current.scale.setScalar(THREE.MathUtils.damp(group.current.scale.x, target, 14, delta))
+    const next = THREE.MathUtils.damp(g.scale.x, target, 14, Math.min(delta, 1 / 30))
+    g.scale.setScalar(Math.abs(next - target) < 0.001 ? target : next)
+    if (g.scale.x !== target) invalidate()
   })
 
   const { status, hint } = describeQuick(device)
@@ -373,318 +599,78 @@ function Pickable({
       >
         {children}
       </group>
-      {hovered && (
+      {animate && <ChangePulse version={device.version} y={PULSE_Y[device.type]} />}
+      {hovered ? (
         <Html
           position={[0, TOOLTIP_Y[device.type], 0]}
           center
           portal={overlay as RefObject<HTMLElement>}
-          zIndexRange={[20, 11]}
+          zIndexRange={[30, 21]}
         >
           <div className="w-max max-w-56 -translate-y-3 rounded-lg border border-neutral-900/10 bg-white px-3 py-2 text-xs shadow-[0_8px_24px_rgba(0,0,0,0.14)] select-none">
             <p className="font-medium text-neutral-900">{device.name}</p>
             <p className="text-neutral-600 tabular-nums">{status}</p>
+            {watts !== null && <p className="text-lamp-ink tabular-nums">{nf.format(watts)} W</p>}
             <p className="mt-1 text-neutral-500">{hint}</p>
           </div>
         </Html>
-      )}
-    </group>
-  )
-}
-
-function DeviceModel({
-  device,
-  roomTemp,
-  palette,
-  animate,
-}: {
-  device: Device
-  roomTemp?: number
-  palette: Palette
-  animate: boolean
-}) {
-  switch (device.type) {
-    case 'LIGHT':
-      return <FloorLamp on={device.state.on} brightness={device.state.brightness} palette={palette} />
-    case 'THERMOSTAT': {
-      const status =
-        device.state.mode === 'OFF'
-          ? null
-          : roomTemp === undefined
-            ? 'Beklemede'
-            : hvacStatus(roomTemp, device.state.mode, device.state.targetTemp)
-      return <AirConditioner status={status} animate={animate} />
-    }
-    case 'CURTAIN':
-      return <CurtainWindow position={device.state.position} />
-    case 'PLUG':
-      return /tv|televizyon/i.test(device.name) ? (
-        <Television on={device.state.on} palette={palette} />
-      ) : /kahve/i.test(device.name) ? (
-        <CoffeeMachine on={device.state.on} palette={palette} animate={animate} />
       ) : (
-        <PlugBox on={device.state.on} />
-      )
-    case 'LOCK':
-      return <Door locked={device.state.locked} palette={palette} />
-  }
-}
-
-/** Ayaklı lamba: açıkken abajur amber parlar ve odaya parlaklığıyla orantılı sıcak ışık verir. */
-function FloorLamp({ on, brightness, palette }: { on: boolean; brightness: number; palette: Palette }) {
-  const light = useRef<THREE.PointLight>(null)
-  const shade = useRef<THREE.MeshStandardMaterial>(null)
-  const target = on ? 0.25 + (brightness / 100) * 0.75 : 0
-  useFrame((_, delta) => {
-    if (light.current)
-      light.current.intensity = THREE.MathUtils.damp(light.current.intensity, target * 9, 8, delta)
-    if (shade.current)
-      shade.current.emissiveIntensity = THREE.MathUtils.damp(
-        shade.current.emissiveIntensity,
-        target * 2.2,
-        8,
-        delta,
-      )
-  })
-  return (
-    <group>
-      <mesh position={[0, 0.02, 0]} castShadow>
-        <cylinderGeometry args={[0.22, 0.25, 0.04, 24]} />
-        <meshStandardMaterial color="#3f3f46" metalness={0.4} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, 0.75, 0]} castShadow>
-        <cylinderGeometry args={[0.02, 0.02, 1.5, 8]} />
-        <meshStandardMaterial color="#3f3f46" metalness={0.5} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 1.58, 0]} castShadow>
-        <cylinderGeometry args={[0.16, 0.3, 0.34, 28, 1, true]} />
-        <meshStandardMaterial
-          ref={shade}
-          color={on ? '#fde7b0' : palette.wall}
-          emissive={LAMP}
-          emissiveIntensity={0}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
-      <pointLight
-        ref={light}
-        position={[0, 1.45, 0]}
-        color="#ffc56b"
-        intensity={0}
-        distance={7}
-        decay={1.6}
-      />
-    </group>
-  )
-}
-
-/** Duvar tipi klima: çalışırken ışık şeridi turuncu (ısıtma) ya da mavi (soğutma) yanar, hava akışı görünür. */
-function AirConditioner({ status, animate }: { status: string | null; animate: boolean }) {
-  const active = status === 'Isıtıyor' || status === 'Soğutuyor'
-  const color = status === 'Isıtıyor' ? HEAT : status === 'Soğutuyor' ? COOL : '#a1a1aa'
-  return (
-    <group>
-      <mesh castShadow>
-        <boxGeometry args={[0.95, 0.3, 0.22]} />
-        <meshStandardMaterial color="#f4f4f5" roughness={0.4} />
-      </mesh>
-      <mesh position={[0, -0.1, 0.112]}>
-        <boxGeometry args={[0.7, 0.025, 0.005]} />
-        <meshStandardMaterial
-          color={status ? color : '#52525b'}
-          emissive={status ? color : '#000000'}
-          emissiveIntensity={active ? 2.4 : status ? 0.4 : 0}
-        />
-      </mesh>
-      {active && <Airflow color={color} animate={animate} />}
-    </group>
-  )
-}
-
-const FLOW = Array.from({ length: 10 }, (_, i) => ({ x: (i % 5) * 0.16 - 0.32, offset: i * 0.37 }))
-
-function Airflow({ color, animate }: { color: string; animate: boolean }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([])
-  useFrame(({ clock }) => {
-    if (!animate) return
-    FLOW.forEach((p, i) => {
-      const m = refs.current[i]
-      if (!m) return
-      const t = (clock.elapsedTime * 0.55 + p.offset) % 1
-      m.position.set(p.x, -0.2 - t * 0.9, 0.18 + t * 0.6)
-      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - t)
-    })
-  })
-  return (
-    <>
-      {FLOW.map((p, i) => (
-        <mesh key={i} ref={(m) => void (refs.current[i] = m)} position={[p.x, -0.4, 0.3]}>
-          <sphereGeometry args={[0.035, 8, 8]} />
-          <meshBasicMaterial color={color} transparent opacity={0.4} depthWrite={false} />
-        </mesh>
-      ))}
-    </>
-  )
-}
-
-/** Pencere ve perde: konum 100 tamamen açık, 0 kapalı; iki kanat yanlara toplanır. */
-function CurtainWindow({ position }: { position: number }) {
-  const left = useRef<THREE.Mesh>(null)
-  const right = useRef<THREE.Mesh>(null)
-  const W = 1.8
-  const closed = 1 - position / 100
-  useFrame((_, delta) => {
-    for (const [m, side] of [
-      [left.current, -1],
-      [right.current, 1],
-    ] as const) {
-      if (!m) continue
-      const w = THREE.MathUtils.damp(m.scale.x, Math.max(0.12, closed), 6, delta)
-      m.scale.x = w
-      m.position.x = side * (W / 2 - (w * W) / 4)
-    }
-  })
-  return (
-    <group>
-      <mesh position={[0, 1.4, 0]}>
-        <boxGeometry args={[W, 1.2, 0.02]} />
-        <meshStandardMaterial
-          color="#bfdbfe"
-          emissive="#93c5fd"
-          emissiveIntensity={0.25}
-          roughness={0.1}
-          metalness={0.1}
-        />
-      </mesh>
-      <mesh position={[0, 2.06, 0.04]}>
-        <boxGeometry args={[W + 0.3, 0.04, 0.04]} />
-        <meshStandardMaterial color="#71717a" metalness={0.6} roughness={0.3} />
-      </mesh>
-      <mesh ref={left} position={[-W / 4, 1.25, 0.07]} castShadow>
-        <boxGeometry args={[W / 2, 1.6, 0.04]} />
-        <meshStandardMaterial color="#d6cfc4" roughness={1} />
-      </mesh>
-      <mesh ref={right} position={[W / 4, 1.25, 0.07]} castShadow>
-        <boxGeometry args={[W / 2, 1.6, 0.04]} />
-        <meshStandardMaterial color="#d6cfc4" roughness={1} />
-      </mesh>
-    </group>
-  )
-}
-
-function Television({ on, palette }: { on: boolean; palette: Palette }) {
-  return (
-    <group>
-      <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.6, 0.44, 0.4]} />
-        <meshStandardMaterial color={palette.wood} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.85, 0]} castShadow>
-        <boxGeometry args={[1.3, 0.76, 0.05]} />
-        <meshStandardMaterial color="#18181b" roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.85, 0.027]}>
-        <planeGeometry args={[1.22, 0.68]} />
-        <meshStandardMaterial
-          color={on ? '#60a5fa' : '#09090b'}
-          emissive={on ? '#3b82f6' : '#000000'}
-          emissiveIntensity={on ? 1.6 : 0}
-        />
-      </mesh>
-      {on && (
-        <pointLight position={[0, 0.85, 0.4]} color="#93c5fd" intensity={2.5} distance={3.5} decay={2} />
+        watts !== null &&
+        watts > 0 && (
+          <Html
+            position={[0, TOOLTIP_Y[device.type], 0]}
+            center
+            portal={overlay as RefObject<HTMLElement>}
+            zIndexRange={[20, 11]}
+          >
+            <div className="-translate-y-2 rounded-md bg-neutral-900 px-1.5 py-0.5 whitespace-nowrap font-mono text-[10px] text-white tabular-nums shadow select-none">
+              {nf.format(watts)} W
+            </div>
+          </Html>
+        )
       )}
     </group>
   )
 }
 
-function CoffeeMachine({ on, palette, animate }: { on: boolean; palette: Palette; animate: boolean }) {
-  return (
-    <group>
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.4, 0.9, 0.6]} />
-        <meshStandardMaterial color={palette.wood} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 1.1, 0]} castShadow>
-        <boxGeometry args={[0.32, 0.4, 0.3]} />
-        <meshStandardMaterial color="#27272a" metalness={0.5} roughness={0.35} />
-      </mesh>
-      <mesh position={[0.08, 1.2, 0.152]}>
-        <circleGeometry args={[0.025, 16]} />
-        <meshStandardMaterial
-          color={on ? LAMP : '#3f3f46'}
-          emissive={on ? LAMP : '#000000'}
-          emissiveIntensity={on ? 3 : 0}
-        />
-      </mesh>
-      {on && <Steam animate={animate} />}
-    </group>
-  )
-}
+/** Cihazın sürümü arttığında (durumu değişti) bir saniyelik genişleyen amber küre kabuğu. */
+function ChangePulse({ version, y }: { version: number; y: number }) {
+  const ref = useRef<THREE.Mesh>(null)
+  const first = useRef(version)
+  const start = useRef<number | null>(null)
+  const invalidate = useThree((s) => s.invalidate)
 
-function Steam({ animate }: { animate: boolean }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([])
-  useFrame(({ clock }) => {
-    if (!animate) return
-    refs.current.forEach((m, i) => {
-      if (!m) return
-      const t = (clock.elapsedTime * 0.4 + i / 4) % 1
-      m.position.set(Math.sin(t * 6 + i) * 0.04, 1.35 + t * 0.6, 0)
-      m.scale.setScalar(0.6 + t)
-      ;(m.material as THREE.MeshBasicMaterial).opacity = 0.35 * (1 - t)
-    })
+  useEffect(() => {
+    if (version === first.current) return
+    // Sahne boştayken saat ilerlemez; dalganın zamanı gerçek saatten ölçülür.
+    start.current = performance.now()
+    invalidate()
+  }, [version, invalidate])
+
+  useFrame(({ invalidate: inv }) => {
+    const m = ref.current
+    if (!m) return
+    if (start.current === null) {
+      m.visible = false
+      return
+    }
+    const t = (performance.now() - start.current) / 1100
+    if (t >= 1) {
+      start.current = null
+      m.visible = false
+      inv()
+      return
+    }
+    m.visible = true
+    m.scale.setScalar(0.3 + t * 1.3)
+    ;(m.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - t) ** 2
+    inv()
   })
-  return (
-    <>
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} ref={(m) => void (refs.current[i] = m)} position={[0, 1.4 + i * 0.12, 0]}>
-          <sphereGeometry args={[0.05, 10, 10]} />
-          <meshBasicMaterial color="#ffffff" transparent opacity={0.3} depthWrite={false} />
-        </mesh>
-      ))}
-    </>
-  )
-}
 
-function PlugBox({ on }: { on: boolean }) {
   return (
-    <group>
-      <mesh position={[0, 0.2, 0]} castShadow>
-        <boxGeometry args={[0.4, 0.4, 0.4]} />
-        <meshStandardMaterial color="#e4e4e7" />
-      </mesh>
-      <mesh position={[0, 0.3, 0.202]}>
-        <circleGeometry args={[0.03, 16]} />
-        <meshStandardMaterial
-          color={on ? LAMP : '#52525b'}
-          emissive={on ? LAMP : '#000000'}
-          emissiveIntensity={on ? 3 : 0}
-        />
-      </mesh>
-    </group>
-  )
-}
-
-/** Giriş kapısı: kilit açılınca menteşesinden içeri döner; tokmaktaki ışık kırmızı (kilitli) ya da yeşil. */
-function Door({ locked, palette }: { locked: boolean; palette: Palette }) {
-  const leaf = useRef<THREE.Group>(null)
-  const W = 1.3
-  useFrame((_, delta) => {
-    if (leaf.current)
-      leaf.current.rotation.y = THREE.MathUtils.damp(leaf.current.rotation.y, locked ? 0 : 1.15, 6, delta)
-  })
-  const color = locked ? '#ef4444' : '#22c55e'
-  return (
-    <group position={[-W / 2, 0, 0]}>
-      <group ref={leaf}>
-        <mesh position={[W / 2, 0.55, 0]} castShadow>
-          <boxGeometry args={[W, 1.1, 0.06]} />
-          <meshStandardMaterial color={palette.wood} roughness={0.7} />
-        </mesh>
-        <mesh position={[W - 0.15, 0.55, 0.04]}>
-          <sphereGeometry args={[0.04, 16, 16]} />
-          <meshStandardMaterial color={color} emissive={color} emissiveIntensity={2} />
-        </mesh>
-      </group>
-    </group>
+    <mesh ref={ref} position={[0, y, 0]} visible={false}>
+      <sphereGeometry args={[0.6, 32, 16]} />
+      <meshBasicMaterial color={AMBER} transparent opacity={0} depthWrite={false} side={THREE.BackSide} />
+    </mesh>
   )
 }
