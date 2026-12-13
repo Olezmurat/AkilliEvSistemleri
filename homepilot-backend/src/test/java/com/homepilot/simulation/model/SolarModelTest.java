@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 class SolarModelTest {
 
     static final ZoneId IST = ZoneId.of("Europe/Istanbul");
+
     /** Gürültüsüz: 2·0,5 − 1 = 0 */
     static final Rng MID = () -> 0.5;
 

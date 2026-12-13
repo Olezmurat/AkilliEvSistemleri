@@ -4,8 +4,8 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Yerel kurulumun sabit hesapları ({@code homepilot.local-accounts}). Yalnızca yerel profilde tanımlanır;
- * üretimde boştur ve hiçbir şey yapmaz.
+ * Yerel kurulumun sabit hesapları ({@code homepilot.local-accounts}). Yalnızca yerel profilde
+ * tanımlanır; üretimde boştur ve hiçbir şey yapmaz.
  *
  * @param accounts evde bulunacak hesapların tamamı: listede olmayan hesaplar açılışta silinir
  */

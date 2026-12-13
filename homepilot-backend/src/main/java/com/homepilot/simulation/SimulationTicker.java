@@ -15,6 +15,7 @@ import com.homepilot.sensor.SensorRepository;
 import com.homepilot.sensor.SensorType;
 import com.homepilot.simulation.ReadingAggregator.Reading;
 import com.homepilot.simulation.model.ApplianceModel;
+import com.homepilot.simulation.model.BatteryModel;
 import com.homepilot.simulation.model.EnergyModel;
 import com.homepilot.simulation.model.OccupancyModel;
 import com.homepilot.simulation.model.OutdoorModel;
@@ -22,7 +23,6 @@ import com.homepilot.simulation.model.OutdoorProfile;
 import com.homepilot.simulation.model.Rng;
 import com.homepilot.simulation.model.RoomClimateModel;
 import com.homepilot.simulation.model.RoomClimateModel.ThermostatSetting;
-import com.homepilot.simulation.model.BatteryModel;
 import com.homepilot.simulation.model.SolarModel;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -389,9 +389,13 @@ public class SimulationTicker {
         // 3c) Ev bataryası: güneşin fazlasını depolar, eksiğini (rezerve kadar) karşılar.
         // Doluluk sensörün son değerinden sürer, sunucu yeniden açılınca sıfırlanmaz.
         double solarW =
-                of(all, SensorType.SOLAR).stream().mapToDouble(x -> next.getOrDefault(x.id(), 0.0)).sum();
+                of(all, SensorType.SOLAR).stream()
+                        .mapToDouble(x -> next.getOrDefault(x.id(), 0.0))
+                        .sum();
         double loadW =
-                of(all, SensorType.ENERGY).stream().mapToDouble(x -> next.getOrDefault(x.id(), 0.0)).sum();
+                of(all, SensorType.ENERGY).stream()
+                        .mapToDouble(x -> next.getOrDefault(x.id(), 0.0))
+                        .sum();
         for (Sensor sensor : of(all, SensorType.BATTERY)) {
             double soc = trueValues.getOrDefault(sensor.id(), sensor.value());
             next.put(sensor.id(), BatteryModel.step(soc, solarW, loadW, dtMinutes / 60.0));
@@ -406,7 +410,10 @@ public class SimulationTicker {
                         .map(RoomRepository.Room::id)
                         .collect(Collectors.toSet());
         List<Long> indoorRoute =
-                ordered.stream().map(RoomRepository.Room::id).filter(id -> !gardenIds.contains(id)).toList();
+                ordered.stream()
+                        .map(RoomRepository.Room::id)
+                        .filter(id -> !gardenIds.contains(id))
+                        .toList();
         for (Device device : devices) {
             if (device.type() != DeviceType.OVEN
                     && device.type() != DeviceType.WASHER

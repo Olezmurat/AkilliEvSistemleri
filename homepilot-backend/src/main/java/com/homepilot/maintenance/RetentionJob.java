@@ -11,8 +11,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Her gece eski verileri siler: ölçümler 30 gün (simüle zaman), cihaz olayları 90 gün (gerçek
- * zaman).
+ * Her gece eski verileri siler: ölçümler 30 gün, cihaz olayları 90 gün. İkisi de simüle saatle
+ * damgalanır, yaş da simüle saate göre hesaplanır.
  */
 @Component
 public class RetentionJob {

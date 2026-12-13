@@ -33,6 +33,25 @@ export function useUpdateUser() {
   })
 }
 
+/** Owner'ın panoda istekleri görmesi için liste arada bir yenilenir. */
+export function usePasswordResetRequests(enabled: boolean) {
+  const users = useQuery({
+    queryKey: USERS_KEY,
+    queryFn: () => api<User[]>('/users'),
+    enabled,
+    refetchInterval: 60_000,
+  })
+  return users.data?.filter((u) => u.resetRequestedAt != null) ?? []
+}
+
+export function useDismissReset() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => api<void>(`/users/${id}/reset-request`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: USERS_KEY }),
+  })
+}
+
 export function useDeleteUser() {
   const queryClient = useQueryClient()
   return useMutation({

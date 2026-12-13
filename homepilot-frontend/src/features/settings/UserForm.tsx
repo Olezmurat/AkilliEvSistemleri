@@ -78,13 +78,14 @@ export function UserForm({ user, onClose }: { user?: User; onClose: () => void }
         </Field>
       </div>
       <div className="flex flex-wrap gap-4">
-        <Field label="Şifre">
+        <Field label={user?.resetRequestedAt ? 'Yeni şifre (şifresini unuttu)' : 'Şifre'}>
           <input
             type="password"
             className={input}
             value={password}
             autoComplete="new-password"
-            required={user === undefined}
+            required={user === undefined || user.resetRequestedAt != null}
+            autoFocus={user?.resetRequestedAt != null}
             placeholder={user ? 'Boş bırakılırsa değişmez' : 'En az 6 karakter'}
             onChange={(e) => setPassword(e.target.value)}
           />

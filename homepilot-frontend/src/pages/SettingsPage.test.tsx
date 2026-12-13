@@ -19,6 +19,7 @@ const users: User[] = [
     enabled: true,
     createdAt: '2026-12-01T10:00:00Z',
     roomId: null,
+    resetRequestedAt: null,
   },
   {
     id: 2,
@@ -28,6 +29,7 @@ const users: User[] = [
     enabled: false,
     createdAt: '2026-12-02T10:00:00Z',
     roomId: null,
+    resetRequestedAt: null,
   },
 ]
 
@@ -35,7 +37,11 @@ const sim = { simTime: '2026-12-11T10:00:00Z', speed: 1, paused: false, outdoorP
 
 type Calls = { method: string; path: string; body: unknown }[]
 
-function setup(me = OWNER, extra: Record<string, (init?: RequestInit) => Response> = {}) {
+function setup(
+  me = OWNER,
+  extra: Record<string, (init?: RequestInit) => Response> = {},
+  initial: User[] = users,
+) {
   const calls: Calls = []
   const record =
     (method: string, path: string, response: (body: unknown) => Response) => (init?: RequestInit) => {
@@ -43,7 +49,7 @@ function setup(me = OWNER, extra: Record<string, (init?: RequestInit) => Respons
       calls.push({ method, path, body })
       return response(body)
     }
-  let list = users
+  let list = initial
   mockApi({
     'GET /auth/me': () => jsonResponse(200, me),
     'GET /simulation': () => jsonResponse(200, sim),
@@ -123,7 +129,13 @@ describe('SettingsPage', () => {
       expect(calls).toContainEqual({
         method: 'POST',
         path: '/users',
-        body: { username: 'mehmet', displayName: 'Mehmet', password: 'sifre-12345', role: 'MEMBER', roomId: null },
+        body: {
+          username: 'mehmet',
+          displayName: 'Mehmet',
+          password: 'sifre-12345',
+          role: 'MEMBER',
+          roomId: null,
+        },
       }),
     )
     expect(await screen.findByText('@mehmet')).toBeInTheDocument()
@@ -159,6 +171,27 @@ describe('SettingsPage', () => {
         method: 'PUT',
         path: '/users/2',
         body: { displayName: 'Ayşe', role: 'MEMBER', enabled: true, password: null, roomId: null },
+      }),
+    )
+  })
+
+  it('resetRequestLeadsToNewPassword', async () => {
+    const forgetful = { ...users[1], enabled: true, resetRequestedAt: '2026-12-13T09:30:00Z' }
+    const calls = setup(OWNER, {}, [users[0], forgetful])
+    const requests = await screen.findByRole('region', { name: 'Şifre sıfırlama istekleri' })
+    // üst menüdeki Ayarlar bağlantısı bekleyen isteği duyurur
+    expect(await screen.findByText(/1 şifre sıfırlama isteği/)).toBeInTheDocument()
+    await userEvent.click(within(requests).getByRole('button', { name: 'Yeni şifre belirle' }))
+    const form = screen.getByRole('form', { name: 'Kullanıcıyı düzenle' })
+    const password = within(form).getByLabelText('Yeni şifre (şifresini unuttu)')
+    expect(password).toBeRequired()
+    await userEvent.type(password, 'yeni-sifre')
+    await userEvent.click(within(form).getByRole('button', { name: 'Kaydet' }))
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'PUT',
+        path: '/users/2',
+        body: { displayName: 'Ayşe', role: 'MEMBER', enabled: true, password: 'yeni-sifre', roomId: null },
       }),
     )
   })

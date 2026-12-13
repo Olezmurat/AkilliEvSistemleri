@@ -69,12 +69,21 @@ class ChildAccessTest extends ApiTest {
                 .andExpect(jsonPath("$.role").value("CHILD"))
                 .andExpect(jsonPath("$.roomId").value(id("rooms", "Çocuk Odası")));
 
-        send(post("/api/v1/devices/" + id("devices", "Gece Lambası") + "/commands"), child, POWER_ON)
+        send(
+                        post("/api/v1/devices/" + id("devices", "Gece Lambası") + "/commands"),
+                        child,
+                        POWER_ON)
                 .andExpect(status().isOk());
-        send(post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"), child, POWER_ON)
+        send(
+                        post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"),
+                        child,
+                        POWER_ON)
                 .andExpect(status().isForbidden());
         // evin tamamını değiştiren sahneler çocuğa kapalı
-        mvc.perform(post("/api/v1/scenes/" + id("scenes", "Evden çıkış") + "/run").session(child).with(csrf()))
+        mvc.perform(
+                        post("/api/v1/scenes/" + id("scenes", "Evden çıkış") + "/run")
+                                .session(child)
+                                .with(csrf()))
                 .andExpect(status().isForbidden());
         // ev durumunu yine de görür
         mvc.perform(get("/api/v1/rooms").session(child)).andExpect(status().isOk());
@@ -89,9 +98,15 @@ class ChildAccessTest extends ApiTest {
                 .param("r", id("rooms", "Salon"))
                 .param("id", childId)
                 .update();
-        send(post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"), child, POWER_ON)
+        send(
+                        post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"),
+                        child,
+                        POWER_ON)
                 .andExpect(status().isOk());
-        send(post("/api/v1/devices/" + id("devices", "Gece Lambası") + "/commands"), child, POWER_ON)
+        send(
+                        post("/api/v1/devices/" + id("devices", "Gece Lambası") + "/commands"),
+                        child,
+                        POWER_ON)
                 .andExpect(status().isForbidden());
     }
 
@@ -119,8 +134,12 @@ class ChildAccessTest extends ApiTest {
                         "{\"displayName\":\"Ece\",\"role\":\"MEMBER\",\"enabled\":true,\"password\":\"\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roomId").doesNotExist());
-        mvc.perform(get("/api/v1/auth/me").session(child)).andExpect(jsonPath("$.role").value("MEMBER"));
-        send(post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"), child, POWER_ON)
+        mvc.perform(get("/api/v1/auth/me").session(child))
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+        send(
+                        post("/api/v1/devices/" + id("devices", "Salon Lambası") + "/commands"),
+                        child,
+                        POWER_ON)
                 .andExpect(status().isOk());
     }
 }

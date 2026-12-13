@@ -22,10 +22,17 @@ fi
 
 java -Dstdout.encoding=UTF-8 -cp "$PG_JAR" "$ROOT/scripts/YerelDb.java" create homepilot_yerel
 
+# JAR'ın içinde ön yüz var mı? unzip ya da jar hangisi varsa; ikisi de yoksa var sayılır.
+jar_has_frontend() {
+  if command -v unzip > /dev/null; then unzip -l "$1" | grep 'static/index.html' > /dev/null
+  elif command -v jar > /dev/null; then jar tf "$1" | grep 'static/index.html' > /dev/null
+  else return 0; fi
+}
+
 # Birden çok JAR varsa en yenisi.
 JAR="$(ls -t "$BACKEND"/target/homepilot-backend-*.jar 2>/dev/null | grep -v '\.original$' | head -1 || true)"
 # Ön yüzsüz derleme (ör. düz ./mvnw verify) arayüzü sunmaz: JAR'da index.html yoksa yeniden derlenir.
-if [ -n "$JAR" ] && ! jar tf "$JAR" | grep -q 'static/index.html'; then
+if [ -n "$JAR" ] && ! jar_has_frontend "$JAR"; then
   echo "Mevcut JAR ön yüzü içermiyor"
   JAR=""
 fi

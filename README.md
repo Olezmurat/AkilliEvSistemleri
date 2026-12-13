@@ -31,7 +31,7 @@
 | **Otomasyon ve sahneler** | Saat aralığı, sensör eşiği ve cihaz durumu koşullu kurallar ("Gece giriş kapısı açılırsa haber ver" gibi). "Eve geldim", "İyi geceler" gibi tek dokunuşluk sahneler. |
 | **Güneş ve batarya** | Çatı panellerinin üretimi, 10 kWh ev bataryası (fazla güneşi depolar, %20 rezervin altına inmez) ve bataryanın kaç saat yeteceği ya da ne zaman dolacağı. |
 | **Geçmiş ve enerji** | Sensör grafikleri (1 saat, 24 saat, 7 gün), saatlik enerji tüketimi ve kimin neyi değiştirdiğini gösteren olay kaydı. |
-| **Aile hesapları** | Ev sahibi, üye ve çocuk rolleri. Çocuk hesabı evin tamamını görür ama yalnızca kendi odasındaki cihazları kullanabilir ve sahne çalıştıramaz. Yetkiler sunucuda denetlenir. |
+| **Aile hesapları** | Ev sahibi, üye ve çocuk rolleri. Çocuk hesabı evin tamamını görür ama yalnızca kendi odasındaki cihazları kullanabilir ve sahne çalıştıramaz. Yetkiler sunucuda denetlenir. "Şifremi unuttum" isteği ev sahibine düşer, ev sahibi Ayarlar'dan yeni şifre verir. |
 | **Telefon uygulaması (PWA)** | Ana ekrana eklenebilir, çevrimdışı sayfası var, Web Push ile bildirim gönderir. Açık ve koyu tema destekler; dokunmatik ekrana uygundur. |
 | **Güvenlik** | Oturum tabanlı giriş, CSRF koruması, art arda hatalı girişte geçici kilit, BCrypt ile saklanan parolalar. |
 
@@ -74,6 +74,8 @@
 
 Üretimde React arayüzü derlenip JAR'ın içine gömülür. Uygulama tek bir JAR olarak çalışır.
 
+Verinin nereden geldiği, nasıl işlendiği ve veritabanına nasıl kaydedildiği, örnek SQL sorgularıyla birlikte [docs/VERI-AKISI.md](docs/VERI-AKISI.md) belgesinde anlatılıyor.
+
 ## Hızlı başlangıç
 
 ### Gereksinimler
@@ -90,7 +92,7 @@ CREATE DATABASE homepilot OWNER homepilot;
 CREATE DATABASE homepilot_test OWNER homepilot;
 ```
 
-Windows'ta Git Bash ile kurulum yapmak isterseniz bunu `scripts/setup-postgres.sh` hazırlar. Betik, PostgreSQL'in kurulu olduğu klasörü `PG_HOME` değişkeninden okur.
+PostgreSQL bilgisayarınızda servis olarak çalışıyorsa başka bir şey gerekmez; betikler servisi kullanır. Kurulumsuz (zip) PostgreSQL ile çalışmak isterseniz `scripts/setup-postgres.sh` onu `PG_HOME` klasöründe (varsayılan `~/PostgreSQL/17`) hazırlar, `scripts/pg.sh start` başlatır.
 
 ### Geliştirme ortamı
 ```bash
@@ -113,7 +115,7 @@ bash scripts/yerel.sh          # gerekirse derler ve http://localhost:8080'de a�
 bash scripts/yerel.sh derle    # JAR'ı yeniden üretir
 ```
 
-Bu betik ayrı bir `homepilot_yerel` veritabanı kullanır. Geliştirme verisine dokunmaz.
+Bu betik ayrı bir `homepilot_yerel` veritabanını gerekirse kendisi oluşturur; geliştirme verisine dokunmaz. Bunun için PostgreSQL'in `postgres` yönetici şifresini bilmesi gerekir: varsayılan `homepilot_dev`, farklıysa `PG_SUPERUSER_PASSWORD=... bash scripts/yerel.sh` ile verin.
 
 ## Hazır hesaplar
 
@@ -125,7 +127,7 @@ Geliştirme (`dev`) ve yerel (`yerel`) profilleri açılışta şu üç hesabı 
 | Üye | `uye` | `uye123` | Cihazlar, sahneler ve otomasyonlar |
 | Çocuk | `cocuk` | `cocuk123` | Yalnızca Çocuk Odası'ndaki cihazlar |
 
-> Bu parolalar yalnızca kendi bilgisayarınızda deneme içindir. Üretimde ilk ev sahibi hesabı ortam değişkenleriyle oluşturulur (bkz. [Yayına alma](#yayına-alma)).
+> Bu parolalar yalnızca kendi bilgisayarınızda deneme içindir. Bu iki profilde uygulama her açılışta üç hesabı bu parolalara geri döndürür; bir şifre unutulursa uygulamayı yeniden başlatmak yeter. Üretimde ilk ev sahibi hesabı ortam değişkenleriyle oluşturulur (bkz. [Yayına alma](#yayına-alma)).
 
 ## Testler
 
@@ -169,5 +171,6 @@ cd homepilot-backend && ./mvnw -B -Pwith-frontend package -DskipTests
 ├── deploy/                   Caddy, systemd ve kurulum rehberi
 ├── scripts/                  PostgreSQL, geliştirme ve yerel çalıştırma betikleri
 │   └── glb/                  GLB modellerini düzelten yardımcı betikler
+├── docs/VERI-AKISI.md        Veri akışı, veritabanı ve örnek sorgular
 └── docs/ekran/               README ekran görüntüleri
 ```

@@ -7,6 +7,7 @@ import { api } from '../../api/client'
 import type { Me } from '../../api/types'
 import { ThemeToggle } from '../theme/ThemeToggle'
 import { useTheme } from '../theme/useTheme'
+import { ForgotPassword } from './ForgotPassword'
 import { LoginHero } from './LoginHero'
 import { ME_KEY, useMe } from './useMe'
 
@@ -36,6 +37,7 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [forgot, setForgot] = useState(false)
   const { resolved } = useTheme()
 
   const login = useMutation({
@@ -128,50 +130,65 @@ export function LoginPage() {
         <LoginHero className="rise [grid-area:hero] lg:self-start" />
 
         <div className="[grid-area:form] lg:self-end">
-          <form
-            onSubmit={submit}
-            className="rise space-y-5 rounded-2xl text-left border border-neutral-900/8 bg-white/65 p-6 shadow-[var(--shadow-lift)] backdrop-blur-md"
-            style={{ animationDelay: '300ms' }}
-          >
-            <h1 className="text-xl font-medium text-neutral-900">Evine giriş yap</h1>
-
-            <label className="block text-sm text-neutral-600">
-              Kullanıcı adı
-              <input
-                className={field}
-                autoComplete="username"
-                required
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-              />
-            </label>
-
-            <label className="block text-sm text-neutral-600">
-              Şifre
-              <input
-                type="password"
-                className={field}
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </label>
-
-            {login.isError && (
-              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                {login.error.message}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={login.isPending}
-              className="h-11 w-full rounded-lg bg-neutral-900 px-4 font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp disabled:opacity-60"
+          {forgot ? (
+            <ForgotPassword initialUsername={username} field={field} onBack={() => setForgot(false)} />
+          ) : (
+            <form
+              onSubmit={submit}
+              className="rise space-y-5 rounded-2xl text-left border border-neutral-900/8 bg-white/65 p-6 shadow-[var(--shadow-lift)] backdrop-blur-md"
+              style={{ animationDelay: '300ms' }}
             >
-              Giriş yap
-            </button>
-          </form>
+              <h1 className="text-xl font-medium text-neutral-900">Evine giriş yap</h1>
+
+              <label className="block text-sm text-neutral-600">
+                Kullanıcı adı
+                <input
+                  className={field}
+                  autoComplete="username"
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </label>
+
+              {/* Bağlantı etiketin dışında: etiket yalnızca şifre alanını adlandırsın */}
+              <div className="text-sm text-neutral-600">
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor="login-password">Şifre</label>
+                  <button
+                    type="button"
+                    onClick={() => setForgot(true)}
+                    className="rounded-md text-[13px] text-lamp-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp"
+                  >
+                    Şifremi unuttum
+                  </button>
+                </div>
+                <input
+                  id="login-password"
+                  type="password"
+                  className={field}
+                  autoComplete="current-password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+
+              {login.isError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+                  {login.error.message}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={login.isPending}
+                className="h-11 w-full rounded-lg bg-neutral-900 px-4 font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp disabled:opacity-60"
+              >
+                Giriş yap
+              </button>
+            </form>
+          )}
         </div>
 
         <ul
