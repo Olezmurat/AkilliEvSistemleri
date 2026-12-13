@@ -13,8 +13,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Yerel kurulumda evin hesaplarını yapılandırmadakilerle eşitler: eksik hesap eklenir, var olanın şifresi,
- * rolü ve odası düzeltilir, listede olmayan hesaplar silinir. Liste boşsa (üretim) hiçbir şey yapmaz.
+ * Yerel kurulumda evin hesaplarını yapılandırmadakilerle eşitler: eksik hesap eklenir, var olanın
+ * şifresi, rolü ve odası düzeltilir, listede olmayan hesaplar silinir. Liste boşsa (üretim) hiçbir
+ * şey yapmaz.
  */
 @Component
 @Order(1) // AdminBootstrap'tan önce: hesaplar varsa o boş evde ilk hesabı ayrıca açmaz
@@ -27,7 +28,8 @@ public class LocalAccountsSeeder implements ApplicationRunner {
     private final PasswordEncoder encoder;
     private final LocalAccounts config;
 
-    public LocalAccountsSeeder(UserRepository users, PasswordEncoder encoder, LocalAccounts config) {
+    public LocalAccountsSeeder(
+            UserRepository users, PasswordEncoder encoder, LocalAccounts config) {
         this.users = users;
         this.encoder = encoder;
         this.config = config;
@@ -40,7 +42,8 @@ public class LocalAccountsSeeder implements ApplicationRunner {
             return;
         }
         for (LocalAccounts.Account a : config.accounts()) {
-            Long room = a.role() == Role.CHILD ? users.findRoomIdByName(a.room()).orElse(null) : null;
+            Long room =
+                    a.role() == Role.CHILD ? users.findRoomIdByName(a.room()).orElse(null) : null;
             if (a.role() == Role.CHILD && room == null) {
                 log.warn("Yerel çocuk hesabı {} için oda bulunamadı: {}", a.username(), a.room());
             }

@@ -109,6 +109,8 @@ export interface User {
   enabled: boolean
   createdAt: string
   roomId: number | null
+  /** "Şifremi unuttum" isteğinin zamanı; yeni şifre verilince null */
+  resetRequestedAt: string | null
 }
 
 export interface UserCreate {

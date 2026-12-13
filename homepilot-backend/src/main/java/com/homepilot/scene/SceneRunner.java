@@ -20,7 +20,10 @@ public class SceneRunner {
     private final SceneRepository scenes;
     private final DeviceCommandService commands;
     private final SimulationEngine engine;
-    /** Kullanıcının çalıştırdığı sahnede cihazlar arası bekleme: ışıklar, perdeler tek tek değişir */
+
+    /**
+     * Kullanıcının çalıştırdığı sahnede cihazlar arası bekleme: ışıklar, perdeler tek tek değişir
+     */
     private final long staggerMs;
 
     public SceneRunner(
@@ -41,8 +44,9 @@ public class SceneRunner {
      * aktörüyle yazılır.
      */
     public SceneRunResult run(long sceneId) {
-        Scene scene = onEngine(() -> scenes.findById(sceneId))
-                .orElseThrow(() -> new NotFoundException("Sahne bulunamadı"));
+        Scene scene =
+                onEngine(() -> scenes.findById(sceneId))
+                        .orElseThrow(() -> new NotFoundException("Sahne bulunamadı"));
         List<DeviceDto> applied = new ArrayList<>();
         List<SceneRunResult.Failure> failed = new ArrayList<>();
         boolean first = true;
@@ -71,7 +75,10 @@ public class SceneRunner {
 
     private DeviceDto apply(Action.DeviceCommand dc, long sceneId) {
         return commands.applyOnEngine(
-                dc.deviceId(), new CommandRequest(dc.action(), dc.value()), ActorType.SCENE, sceneId);
+                dc.deviceId(),
+                new CommandRequest(dc.action(), dc.value()),
+                ActorType.SCENE,
+                sceneId);
     }
 
     private <T> T onEngine(Callable<T> task) {

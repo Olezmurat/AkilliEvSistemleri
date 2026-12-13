@@ -4,12 +4,14 @@ import { NavPill } from './NavPill'
 import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { ME_KEY, useMe } from '../features/auth/useMe'
+import { usePasswordResetRequests } from '../features/settings/useUsers'
 import { NotificationMenu } from '../features/push/NotificationMenu'
 import { ThemeToggle } from '../features/theme/ThemeToggle'
 import { unsubscribeThisDevice } from '../features/push/usePush'
 
 export function Header() {
   const { data: me } = useMe()
+  const resetRequests = usePasswordResetRequests(me?.role === 'OWNER').length
   const queryClient = useQueryClient()
   const logout = useMutation({
     mutationFn: async () => {
@@ -58,6 +60,12 @@ export function Header() {
                 <>
                   {isActive && <NavPill />}
                   <span className="relative">{l.label}</span>
+                  {l.to === '/ayarlar' && resetRequests > 0 && (
+                    <>
+                      <span aria-hidden className="lamp-dot absolute top-1 right-1" />
+                      <span className="sr-only"> ({resetRequests} şifre sıfırlama isteği)</span>
+                    </>
+                  )}
                 </>
               )}
             </NavLink>

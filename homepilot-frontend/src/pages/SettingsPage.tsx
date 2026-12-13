@@ -4,6 +4,7 @@ import { Navigate } from 'react-router'
 import type { User } from '../api/types'
 import { Header } from '../components/Header'
 import { useMe } from '../features/auth/useMe'
+import { ResetRequests } from '../features/settings/ResetRequests'
 import { SimulationSettings } from '../features/settings/SimulationSettings'
 import { UserForm } from '../features/settings/UserForm'
 import { UserList } from '../features/settings/UserList'
@@ -48,6 +49,7 @@ export default function SettingsPage() {
               </button>
             )}
           </div>
+          {users.data && <ResetRequests users={users.data} onSetPassword={setEditing} />}
           {editing !== null && (
             <UserForm
               key={editing === 'new' ? 'new' : editing.id}

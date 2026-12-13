@@ -28,6 +28,12 @@ class SchemaTest extends IntegrationTest {
                                 .query(String.class)
                                 .list())
                 .containsExactly(
-                        "Salon", "Mutfak", "Yatak Odası", "Banyo", "Koridor", "Çocuk Odası", "Bahçe");
+                        "Salon",
+                        "Mutfak",
+                        "Yatak Odası",
+                        "Banyo",
+                        "Koridor",
+                        "Çocuk Odası",
+                        "Bahçe");
     }
 }

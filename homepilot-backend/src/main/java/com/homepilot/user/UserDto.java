@@ -11,4 +11,6 @@ public record UserDto(
         boolean enabled,
         Instant createdAt,
         /** Yalnızca çocuk hesabında: kullanabileceği oda */
-        Long roomId) {}
+        Long roomId,
+        /** "Şifremi unuttum" isteği varsa zamanı; yeni şifre verilince null */
+        Instant resetRequestedAt) {}

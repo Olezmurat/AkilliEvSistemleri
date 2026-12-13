@@ -3,8 +3,8 @@ package com.homepilot.simulation.model;
 import java.time.ZonedDateTime;
 
 /**
- * Çatıdaki güneş panelinin anlık üretimi (W): gün doğumundan batımına yarım sinüs, öğlen en yüksek. Bulut
- * geçişlerini andırmak için küçük bir dalgalanma eklenir; gece üretim sıfırdır.
+ * Çatıdaki güneş panelinin anlık üretimi (W): gün doğumundan batımına yarım sinüs, öğlen en yüksek.
+ * Bulut geçişlerini andırmak için küçük bir dalgalanma eklenir; gece üretim sıfırdır.
  */
 public final class SolarModel {
 

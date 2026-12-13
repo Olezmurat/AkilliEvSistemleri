@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Cihaz kullanma izni. Ev sahibi ve üye her cihazı kullanır; çocuk hesabı yalnızca kendi odasındaki
- * cihazları. Oda her denetimde veritabanından okunur: ev sahibi odayı değiştirince hemen geçerli olur.
+ * cihazları. Oda her denetimde veritabanından okunur: ev sahibi odayı değiştirince hemen geçerli
+ * olur.
  */
 @Component
 public class DeviceAccess {

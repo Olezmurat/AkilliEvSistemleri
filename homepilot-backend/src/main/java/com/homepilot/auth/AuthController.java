@@ -10,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -42,8 +44,7 @@ public class AuthController {
             long id, String username, String displayName, String role, Long roomId) {}
 
     private MeResponse meOf(User u) {
-        Long roomId =
-                u.role() == Role.CHILD ? users.findRoomId(u.id()).orElse(null) : null;
+        Long roomId = u.role() == Role.CHILD ? users.findRoomId(u.id()).orElse(null) : null;
         return new MeResponse(u.id(), u.username(), u.displayName(), u.role().name(), roomId);
     }
 
@@ -100,6 +101,18 @@ public class AuthController {
         csrfRepository.saveToken(fresh, request, response);
 
         return meOf((User) auth.getPrincipal());
+    }
+
+    public record ForgotRequest(@NotBlank @Size(max = 50) String username) {}
+
+    /**
+     * "Şifremi unuttum": e-posta yok; istek ev sahibinin Ayarlar sayfasına düşer, ev sahibi yeni
+     * şifre verir. Kullanıcı var olsa da olmasa da yanıt aynıdır.
+     */
+    @PostMapping("/forgot")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgot(@Valid @RequestBody ForgotRequest req) {
+        users.requestPasswordReset(req.username().strip());
     }
 
     @GetMapping("/me")

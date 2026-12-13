@@ -65,11 +65,18 @@ public class UserService {
         if (!users.update(id, displayName, role, req.enabled(), hash, roomId)) {
             throw new NotFoundException(NOT_FOUND_MSG);
         }
-        // rol ve oda değişikliği açık oturumlarda hemen geçerli (SessionUserRefreshFilter, DeviceAccess)
+        // rol ve oda değişikliği açık oturumlarda hemen geçerli (SessionUserRefreshFilter,
+        // DeviceAccess)
         if (!req.enabled()) {
             publisher.publishEvent(new UserAccessRevoked(id));
         }
         return find(id);
+    }
+
+    public void dismissResetRequest(long id) {
+        if (!users.dismissPasswordReset(id)) {
+            throw new NotFoundException(NOT_FOUND_MSG);
+        }
     }
 
     @Transactional

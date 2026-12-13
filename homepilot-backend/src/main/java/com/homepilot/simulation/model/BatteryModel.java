@@ -1,9 +1,9 @@
 package com.homepilot.simulation.model;
 
 /**
- * Ev bataryası (doluluk %, 0–100). Güneşin evin tükettiğinden fazlası bataryayı doldurur; güneş yetmezse
- * eksik bataryadan karşılanır. Batarya rezervin altına inmez: o noktada ev şebekeden beslenir
- * (kesinti için ayrılan pay). Hem dolum hem boşalma inverter gücüyle sınırlıdır.
+ * Ev bataryası (doluluk %, 0–100). Güneşin evin tükettiğinden fazlası bataryayı doldurur; güneş
+ * yetmezse eksik bataryadan karşılanır. Batarya rezervin altına inmez: o noktada ev şebekeden
+ * beslenir (kesinti için ayrılan pay). Hem dolum hem boşalma inverter gücüyle sınırlıdır.
  */
 public final class BatteryModel {
 

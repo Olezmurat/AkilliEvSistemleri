@@ -48,7 +48,8 @@ public class UserRepository {
     }
 
     private static final String DTO_COLUMNS =
-            "select id, username, display_name, role, enabled, created_at, room_id from users";
+            "select id, username, display_name, role, enabled, created_at, room_id,"
+                    + " password_reset_requested_at from users";
 
     public List<UserDto> findAll() {
         return jdbc.sql(DTO_COLUMNS + " order by id").query(UserRepository::mapDto).list();
@@ -69,10 +70,39 @@ public class UserRepository {
                 Role.valueOf(rs.getString("role")),
                 rs.getBoolean("enabled"),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getObject("room_id", Long.class));
+                rs.getObject("room_id", Long.class),
+                instantOrNull(rs.getTimestamp("password_reset_requested_at")));
     }
 
-    /** Çocuk hesabının şu anki odası (her kontrolde veritabanından: oda değişince hemen geçerli). */
+    private static java.time.Instant instantOrNull(java.sql.Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
+
+    /**
+     * "Şifremi unuttum": etkin hesapta isteği işaretler. Bilinmeyen kullanıcı sessizce yok sayılır
+     * (yanıt aynı kalır, kullanıcı adları denenerek bulunamaz).
+     */
+    public void requestPasswordReset(String username) {
+        jdbc.sql(
+                        """
+                        update users set password_reset_requested_at = now()
+                        where username = :username and enabled\
+                        """)
+                .param("username", username)
+                .update();
+    }
+
+    /** Ev sahibi isteği yeni şifre vermeden kapatır. */
+    public boolean dismissPasswordReset(long id) {
+        return jdbc.sql("update users set password_reset_requested_at = null where id = :id")
+                        .param("id", id)
+                        .update()
+                > 0;
+    }
+
+    /**
+     * Çocuk hesabının şu anki odası (her kontrolde veritabanından: oda değişince hemen geçerli).
+     */
     public Optional<Long> findRoomId(long userId) {
         return jdbc.sql("select room_id from users where id = :id and room_id is not null")
                 .param("id", userId)
@@ -139,7 +169,10 @@ public class UserRepository {
                                 """
                                 update users set display_name = :displayName, role = :role,
                                     enabled = :enabled, room_id = :roomId,
-                                    password_hash = coalesce(:hash, password_hash)
+                                    password_hash = coalesce(:hash, password_hash),
+                                    password_reset_requested_at = case
+                                        when cast(:hash as varchar) is null
+                                        then password_reset_requested_at end
                                 where id = :id\
                                 """)
                         .param("id", id)

@@ -36,7 +36,9 @@ class LocalAccountsSeederTest extends IntegrationTest {
                                         "cocuk", "cocuk123", "Çocuk", Role.CHILD, "Çocuk Odası")));
         new LocalAccountsSeeder(users, encoder, config).run(null);
 
-        assertThat(users.findAll()).extracting(UserDto::username).containsExactlyInAnyOrder("evsahibi", "cocuk");
+        assertThat(users.findAll())
+                .extracting(UserDto::username)
+                .containsExactlyInAnyOrder("evsahibi", "cocuk");
         User child = users.findByUsername("cocuk").orElseThrow();
         assertThat(child.role()).isEqualTo(Role.CHILD);
         assertThat(encoder.matches("cocuk123", child.passwordHash())).isTrue();

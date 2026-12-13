@@ -148,6 +148,15 @@ class UserApiTest extends ApiTest {
                         """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Şifre en az 6 karakter olmalı"));
+        // tam 6 karakter kabul edilir (sınır)
+        send(
+                        post("/api/v1/users"),
+                        owner,
+                        """
+                        {"username":"alti","displayName":"X","password":"123456","role":"MEMBER"}\
+                        """)
+                .andExpect(status().isCreated());
+        login("alti", "123456");
         send(
                         post("/api/v1/users"),
                         owner,

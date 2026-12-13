@@ -65,6 +65,29 @@ describe('LoginPage', () => {
     expect(client.getQueryData(['me'])).toBeNull()
   })
 
+  it('forgotPasswordSendsRequestToOwner', async () => {
+    let sent: unknown = null
+    mockApi({
+      'GET /auth/me': () => jsonResponse(401, {}),
+      'POST /auth/forgot': (init) => {
+        sent = JSON.parse(String(init!.body))
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderWithProviders(<AppRoutes />, { route: '/login' })
+
+    await userEvent.type(await screen.findByLabelText('Kullanıcı adı'), 'cocuk')
+    await userEvent.click(screen.getByRole('button', { name: 'Şifremi unuttum' }))
+    // yazılan kullanıcı adı taşınır
+    expect(screen.getByLabelText('Kullanıcı adı')).toHaveValue('cocuk')
+    await userEvent.click(screen.getByRole('button', { name: 'İstek gönder' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('ev sahibine iletildi')
+    expect(sent).toEqual({ username: 'cocuk' })
+    await userEvent.click(screen.getByRole('button', { name: 'Girişe dön' }))
+    expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
+
   it('showsPosterBesideTheForm', async () => {
     mockApi({ 'GET /auth/me': () => jsonResponse(401, {}) })
     renderWithProviders(<AppRoutes />, { route: '/login' })

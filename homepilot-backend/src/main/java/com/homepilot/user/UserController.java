@@ -41,6 +41,13 @@ public class UserController {
         return service.update(id, req);
     }
 
+    /** "Şifremi unuttum" isteğini yeni şifre vermeden kapatır. */
+    @DeleteMapping("/{id}/reset-request")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void dismissResetRequest(@PathVariable long id) {
+        service.dismissResetRequest(id);
+    }
+
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id) {

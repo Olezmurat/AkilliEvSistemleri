@@ -30,7 +30,7 @@ public final class UserRequests {
                     @Pattern(regexp = DISPLAY_NAME, message = DISPLAY_NAME_MSG)
                     String displayName,
             @NotNull(message = PASSWORD_MSG)
-                    @Pattern(regexp = "(?s)^.{10,}$", message = PASSWORD_MSG)
+                    @Pattern(regexp = "(?s)^.{6,}$", message = PASSWORD_MSG)
                     String password,
             @NotNull(message = ROLE_MSG) Role role,
             /** Yalnızca çocuk hesabında zorunlu; diğer rollerde yok sayılır */
@@ -45,6 +45,6 @@ public final class UserRequests {
                     String displayName,
             @NotNull(message = ROLE_MSG) Role role,
             @NotNull(message = ENABLED_MSG) Boolean enabled,
-            @Pattern(regexp = "(?s)^$|^.{10,}$", message = PASSWORD_MSG) String password,
+            @Pattern(regexp = "(?s)^$|^.{6,}$", message = PASSWORD_MSG) String password,
             Long roomId) {}
 }
