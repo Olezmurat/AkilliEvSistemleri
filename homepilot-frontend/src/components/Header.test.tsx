@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router'
 import { Header } from './Header'
+import { RequireAuth } from '../features/auth/RequireAuth'
 import { ME_KEY } from '../features/auth/useMe'
 import { installPushEnv, removePushEnv } from '../features/push/pushTestEnv'
 import { jsonResponse, mockApi, renderWithProviders } from '../test/render'
@@ -32,6 +34,33 @@ describe('Header', () => {
 
     await waitFor(() => expect(calls).toEqual(['DELETE ' + env.endpoint, 'LOGOUT']))
     expect(env.unsubscribe).toHaveBeenCalled()
+  })
+
+  it('logoutReturnsToLoginPage', async () => {
+    // Korumalı sayfa açıkken çıkış yapılınca giriş sayfasına dönülür (önbellek temizlenince
+    // koruma, oturumun kapandığını görmeli).
+    mockApi({
+      'GET /auth/me': () => jsonResponse(200, owner),
+      'POST /auth/logout': () => new Response(null, { status: 204 }),
+    })
+    const { client } = renderWithProviders(
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <RequireAuth>
+              <Header />
+            </RequireAuth>
+          }
+        />
+        <Route path="/login" element={<p>Giriş sayfası</p>} />
+      </Routes>,
+    )
+    client.setQueryData(ME_KEY, owner)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Çıkış' }))
+
+    expect(await screen.findByText('Giriş sayfası')).toBeInTheDocument()
   })
 
   it('logoutProceedsWhenUnsubscribeFails', async () => {
@@ -77,7 +106,7 @@ describe('Header düzeni', () => {
     mockApi({})
     const { client } = renderWithProviders(<Header />)
     client.setQueryData(ME_KEY, owner)
-    for (const name of ['Bildirimler', 'Tema', 'Çıkış']) {
+    for (const name of ['Bildirimler', 'Koyu temaya geç', 'Çıkış']) {
       expect(await screen.findByRole('button', { name })).toBeInTheDocument()
     }
     // Dar ekranda yazısı gizlenen çıkış düğmesinin adı yine okunur

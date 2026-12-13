@@ -18,6 +18,7 @@ public final class UserRequests {
 
     static final String ROLE_MSG = "Rol seçilmeli";
     static final String ENABLED_MSG = "Hesap durumu belirtilmeli";
+    static final String CHILD_ROOM_MSG = "Çocuk hesabı için oda seçilmeli";
 
     private UserRequests() {}
 
@@ -31,7 +32,9 @@ public final class UserRequests {
             @NotNull(message = PASSWORD_MSG)
                     @Pattern(regexp = "(?s)^.{10,}$", message = PASSWORD_MSG)
                     String password,
-            @NotNull(message = ROLE_MSG) Role role) {}
+            @NotNull(message = ROLE_MSG) Role role,
+            /** Yalnızca çocuk hesabında zorunlu; diğer rollerde yok sayılır */
+            Long roomId) {}
 
     /**
      * @param password null veya boş ise şifre değişmez
@@ -42,5 +45,6 @@ public final class UserRequests {
                     String displayName,
             @NotNull(message = ROLE_MSG) Role role,
             @NotNull(message = ENABLED_MSG) Boolean enabled,
-            @Pattern(regexp = "(?s)^$|^.{10,}$", message = PASSWORD_MSG) String password) {}
+            @Pattern(regexp = "(?s)^$|^.{10,}$", message = PASSWORD_MSG) String password,
+            Long roomId) {}
 }

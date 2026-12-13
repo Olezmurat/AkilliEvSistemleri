@@ -34,6 +34,12 @@ public class ApiException extends RuntimeException {
         }
     }
 
+    public static class ForbiddenException extends ApiException {
+        public ForbiddenException(String message) {
+            super(HttpStatus.FORBIDDEN, message);
+        }
+    }
+
     public static class ConflictException extends ApiException {
         public ConflictException(String message) {
             super(HttpStatus.CONFLICT, message);

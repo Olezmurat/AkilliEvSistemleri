@@ -117,7 +117,8 @@ class SimulationTickerTest extends IntegrationTest {
                 .doesNotContain("Toplam Güç", "Salon Hareket", "Salon Sıcaklığı");
         assertThat(sensorValue("Dış Sıcaklık")).isBetween(17.9, 18.1);
         assertThat(liveValue("Dış Sıcaklık")).isEqualTo(sensorValue("Dış Sıcaklık"));
-        assertThat(sensorValue("Toplam Güç")).isEqualTo(80.0);
+        assertThat(sensorValue("Toplam Güç"))
+                .isEqualTo(230.0); // taban yük 80 W + açık buzdolabı 150 W
     }
 
     @Test
@@ -191,7 +192,7 @@ class SimulationTickerTest extends IntegrationTest {
                         .param("b", java.sql.Timestamp.from(start.plus(Duration.ofMinutes(5))))
                         .query(Long.class)
                         .single();
-        assertThat(rows).isEqualTo(16);
+        assertThat(rows).isEqualTo(28);
     }
 
     @Test
@@ -257,5 +258,72 @@ class SimulationTickerTest extends IntegrationTest {
                                 })
                         .single();
         assertThat(row).containsExactly(23, 20, 25, 1);
+    }
+
+    long sensorId(String name) {
+        return jdbc.sql("select id from sensors where name = :n")
+                .param("n", name)
+                .query(Long.class)
+                .single();
+    }
+
+    double kitchenDeltaWithFridgeDoor(double door) throws Exception {
+        ticker.setSensorValue(sensorId("Mutfak Sıcaklığı"), 21.0);
+        ticker.setSensorValue(sensorId("Buzdolabı Kapısı"), door);
+        ticker.stepOnce(Duration.ofMinutes(1));
+        return liveValue("Mutfak Sıcaklığı") - 21.0;
+    }
+
+    @Test
+    void fridgeSensorsDoNotDriveKitchenClimate() throws Exception {
+        ticker.setScripted(true);
+        try {
+            ticker.setSensorValue(sensorId("Buzdolabı Sıcaklığı"), 4.0);
+            double withDoorOpen = kitchenDeltaWithFridgeDoor(1);
+            // kapı açıkken buzdolabı kendi modeliyle ısınır (dakikada 0,6 °C), mutfakla eşitlenmez
+            assertThat(liveValue("Buzdolabı Sıcaklığı")).isEqualTo(4.6);
+            double withDoorClosed = kitchenDeltaWithFridgeDoor(0);
+            // buzdolabı kapısı pencere sayılsaydı mutfak belirgin biçimde soğurdu
+            assertThat(withDoorOpen)
+                    .isCloseTo(withDoorClosed, org.assertj.core.data.Offset.offset(0.05));
+        } finally {
+            ticker.setSensorValue(sensorId("Buzdolabı Kapısı"), 0);
+            ticker.setSensorValue(sensorId("Buzdolabı Sıcaklığı"), 4.0);
+            ticker.setScripted(false);
+        }
+    }
+
+    @Test
+    void runningWasherCountsDownAndFinishes() throws Exception {
+        long id = deviceId("Çamaşır Makinesi");
+        commands.execute(
+                id,
+                new CommandRequest("START", JsonNodeFactory.instance.stringNode("NORMAL")),
+                adminId());
+        ticker.stepOnce(Duration.ofMinutes(30));
+        assertThat(home.get(id).orElseThrow().state().path("remainingMin").asInt()).isEqualTo(60);
+        ticker.stepOnce(Duration.ofMinutes(60));
+        assertThat(home.get(id).orElseThrow().state().path("running").asBoolean()).isFalse();
+        long finished =
+                jdbc.sql(
+                                "select count(*) from device_events where device_id = :d"
+                                        + " and actor_type = 'SIMULATION' and action = 'FINISHED'")
+                        .param("d", id)
+                        .query(Long.class)
+                        .single();
+        assertThat(finished).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void alarmSensorsHoldScriptedValue() throws Exception {
+        try {
+            ticker.setSensorValue(sensorId("Gaz Dedektörü"), 1);
+            ticker.runTick();
+            ticker.runTick();
+            assertThat(liveValue("Gaz Dedektörü")).isEqualTo(1.0);
+            assertThat(liveValue("Duman Dedektörü")).isEqualTo(0.0);
+        } finally {
+            ticker.setSensorValue(sensorId("Gaz Dedektörü"), 0);
+        }
     }
 }

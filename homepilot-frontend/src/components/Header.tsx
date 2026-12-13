@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { House, LogOut } from 'lucide-react'
+import { NavPill } from './NavPill'
 import { NavLink } from 'react-router'
 import { api } from '../api/client'
 import { ME_KEY, useMe } from '../features/auth/useMe'
 import { NotificationMenu } from '../features/push/NotificationMenu'
-import { ThemeMenu } from '../features/theme/ThemeMenu'
+import { ThemeToggle } from '../features/theme/ThemeToggle'
 import { unsubscribeThisDevice } from '../features/push/usePush'
 
 export function Header() {
@@ -16,8 +17,10 @@ export function Header() {
       await api<void>('/auth/logout', { method: 'POST' })
     },
     onSettled: () => {
-      queryClient.clear()
+      // Önce oturumun kapandığı yazılır: oturum koruması bu sorguyu dinler ve giriş sayfasına döner.
+      // clear() önce çalışsaydı sorguyu önbellekten siler, koruma değişikliği hiç görmezdi.
       queryClient.setQueryData(ME_KEY, null)
+      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
     },
   })
 
@@ -46,20 +49,23 @@ export function Header() {
               to={l.to}
               end
               className={({ isActive }) =>
-                `shrink-0 rounded-lg px-3 py-1.5 transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-neutral-900 ${
-                  isActive
-                    ? 'bg-neutral-900/6 font-medium text-neutral-900'
-                    : 'text-neutral-500 hover:text-neutral-900'
+                `relative shrink-0 rounded-lg px-3 py-1.5 transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-neutral-900 ${
+                  isActive ? 'font-medium text-neutral-900' : 'text-neutral-500 hover:text-neutral-900'
                 }`
               }
             >
-              {l.label}
+              {({ isActive }) => (
+                <>
+                  {isActive && <NavPill />}
+                  <span className="relative">{l.label}</span>
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 text-sm">
           <span className="mr-2 hidden text-neutral-500 lg:inline">{me?.displayName}</span>
-          <ThemeMenu />
+          <ThemeToggle />
           <NotificationMenu />
           <button
             type="button"

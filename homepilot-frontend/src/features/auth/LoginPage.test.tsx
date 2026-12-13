@@ -64,4 +64,12 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
     expect(client.getQueryData(['me'])).toBeNull()
   })
+
+  it('showsPosterBesideTheForm', async () => {
+    mockApi({ 'GET /auth/me': () => jsonResponse(401, {}) })
+    renderWithProviders(<AppRoutes />, { route: '/login' })
+    expect(await screen.findByRole('img', { name: /akıllı ev çizimi/i })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Neler var' }).children).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
 })

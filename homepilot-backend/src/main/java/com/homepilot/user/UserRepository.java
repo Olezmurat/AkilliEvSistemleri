@@ -48,7 +48,7 @@ public class UserRepository {
     }
 
     private static final String DTO_COLUMNS =
-            "select id, username, display_name, role, enabled, created_at from users";
+            "select id, username, display_name, role, enabled, created_at, room_id from users";
 
     public List<UserDto> findAll() {
         return jdbc.sql(DTO_COLUMNS + " order by id").query(UserRepository::mapDto).list();
@@ -68,7 +68,31 @@ public class UserRepository {
                 rs.getString("display_name"),
                 Role.valueOf(rs.getString("role")),
                 rs.getBoolean("enabled"),
-                rs.getTimestamp("created_at").toInstant());
+                rs.getTimestamp("created_at").toInstant(),
+                rs.getObject("room_id", Long.class));
+    }
+
+    /** Çocuk hesabının şu anki odası (her kontrolde veritabanından: oda değişince hemen geçerli). */
+    public Optional<Long> findRoomId(long userId) {
+        return jdbc.sql("select room_id from users where id = :id and room_id is not null")
+                .param("id", userId)
+                .query(Long.class)
+                .optional();
+    }
+
+    public Optional<Long> findRoomIdByName(String name) {
+        return jdbc.sql("select id from rooms where name = :name")
+                .param("name", name)
+                .query(Long.class)
+                .optional();
+    }
+
+    public boolean roomExists(long roomId) {
+        return jdbc.sql("select count(*) from rooms where id = :id")
+                        .param("id", roomId)
+                        .query(Long.class)
+                        .single()
+                > 0;
     }
 
     public long count() {
@@ -76,12 +100,18 @@ public class UserRepository {
     }
 
     public long insert(String username, String passwordHash, String displayName, Role role) {
+        return insert(username, passwordHash, displayName, role, null);
+    }
+
+    public long insert(
+            String username, String passwordHash, String displayName, Role role, Long roomId) {
         var keys = new GeneratedKeyHolder();
         jdbc.sql(
                         """
-                        insert into users (username, password_hash, display_name, role)
-                        values (:username, :hash, :displayName, :role)\
+                        insert into users (username, password_hash, display_name, role, room_id)
+                        values (:username, :hash, :displayName, :role, :roomId)\
                         """)
+                .param("roomId", roomId)
                 .param("username", username)
                 .param("hash", passwordHash)
                 .param("displayName", displayName)
@@ -95,10 +125,20 @@ public class UserRepository {
      */
     public boolean update(
             long id, String displayName, Role role, boolean enabled, String passwordHash) {
+        return update(id, displayName, role, enabled, passwordHash, null);
+    }
+
+    public boolean update(
+            long id,
+            String displayName,
+            Role role,
+            boolean enabled,
+            String passwordHash,
+            Long roomId) {
         return jdbc.sql(
                                 """
                                 update users set display_name = :displayName, role = :role,
-                                    enabled = :enabled,
+                                    enabled = :enabled, room_id = :roomId,
                                     password_hash = coalesce(:hash, password_hash)
                                 where id = :id\
                                 """)
@@ -107,6 +147,7 @@ public class UserRepository {
                         .param("role", role.name())
                         .param("enabled", enabled)
                         .param("hash", passwordHash)
+                        .param("roomId", roomId)
                         .update()
                 > 0;
     }

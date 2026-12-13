@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # HomePilot lokal PostgreSQL 17 kurulumu (tek seferlik).
-# Binary'ler: ~/PostgreSQL/17 (Maven Central, io.zonky embedded-postgres-binaries 17.12.0)
+# Binary'ler: $PG_HOME (varsayılan ~/PostgreSQL/17) (Maven Central, io.zonky embedded-postgres-binaries 17.12.0)
 # Sonuç: postgres/homepilot_dev süper kullanıcı, homepilot kullanıcısı, homepilot ve homepilot_test veritabanları.
 set -euo pipefail
 
-PG="$HOME/PostgreSQL/17"
+PG="${PG_HOME:-$HOME/PostgreSQL/17}"
 DATA="$PG/data"
 PWFILE="$(mktemp)"
 trap 'rm -f "$PWFILE"' EXIT

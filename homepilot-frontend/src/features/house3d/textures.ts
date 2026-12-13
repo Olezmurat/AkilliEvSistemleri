@@ -1,81 +1,82 @@
 import * as THREE from 'three'
 
-/**
- * Zemin dokuları kodla çizilir (dosya indirilmez, internet gerekmez). Doku açık tonludur; temanın
- * rengi malzemenin color değeriyle çarpılarak koyu temada da kullanılır.
+/*
+ * Yüzey dokuları: Poly Haven'ın CC0 PBR dokuları (1k), public/textures/ altında. Her yüzeyde renk,
+ * normal ve pürüzlülük haritası var. Renk haritası temanın rengiyle çarpılır; dokular orta tonlu
+ * olduğu için bir parlaklık çarpanı (gain) alır. Sıva gri ve lekeli bir dokudur: ortalaması beyaza çekilip temanın
+ * duvar rengine yaklaşır, lekeleri kontrastı düşürülerek yumuşatılır (contrast).
+ * Kaynak listesi: public/textures/README.md
  */
-function canvasTexture(
-  size: number,
-  draw: (g: CanvasRenderingContext2D, size: number) => void,
-): THREE.Texture {
+
+export type Surface = 'wood' | 'tile' | 'plaster' | 'wallTile' | 'rug' | 'oak'
+
+interface SurfaceSpec {
+  /** Poly Haven doku adı (renk, normal ve pürüzlülük haritası bu adla) */
+  file: string
+  /** Dokunun bir tekrarının gerçek boyu, metre (Poly Haven'ın verdiği ölçü) */
+  tile: number
+  /** Temanın rengine uygulanan parlaklık çarpanı */
+  gain: number
+  /**
+   * Renk haritasının kontrastı (1 = olduğu gibi). Altında doku ortalamasına göre normalize edilir ve
+   * lekeleri bu oranda yumuşatılır: kirli görünen sıvadan yalnızca hafif bir dalgalanma kalır.
+   */
+  contrast?: number
+}
+
+export const SURFACES: Record<Surface, SurfaceSpec> = {
+  wood: { file: 'herringbone_parquet', tile: 1.6, gain: 1.2 },
+  // bej seramik zemin karosu, 1.9 m'lik tekrar
+  tile: { file: 'interior_tiles', tile: 1.9, gain: 1.2 },
+  // ince beyaz sıva, 1 m'lik tekrar
+  plaster: { file: 'white_plaster_02', tile: 1, gain: 1, contrast: 0.25 },
+  // dikey dizilmiş uzun beyaz duvar seramiği, 1.27 m'lik tekrar; koyu derzi açılsın diye kontrast düşük
+  wallTile: { file: 'long_white_tiles', tile: 1.27, gain: 1.04, contrast: 0.45 },
+  rug: { file: 'poly_wool_herringbone', tile: 0.8, gain: 1.5 },
+  oak: { file: 'oak_wood_planks', tile: 1.2, gain: 1.25 },
+}
+
+const softened = new Map<string, THREE.Texture>()
+
+/**
+ * Renk haritasının kontrastı düşürülmüş kopyası: her piksel doku ortalamasına bölünür (ortalama 1 olur),
+ * sapması `contrast` oranında küçültülür. Sonuç ortalaması temanın rengine eşit, hafif dalgalı bir doku.
+ * Aynı dosya için tek kopya paylaşılır.
+ */
+export function softenedTexture(source: THREE.Texture, file: string, contrast: number): THREE.Texture {
+  const cached = softened.get(file)
+  if (cached) return cached
+  const image = source.image as CanvasImageSource & { width: number; height: number }
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const g = canvas.getContext('2d')
-  if (g) draw(g, size)
+  canvas.width = image.width
+  canvas.height = image.height
+  const g = canvas.getContext('2d', { willReadFrequently: true })
+  if (g) {
+    g.drawImage(image, 0, 0)
+    const data = g.getImageData(0, 0, canvas.width, canvas.height)
+    const px = data.data
+    const mean = [0, 0, 0]
+    for (let i = 0; i < px.length; i += 4) for (let c = 0; c < 3; c++) mean[c] += px[i + c]
+    const n = px.length / 4
+    // renk sapması da atılır: her kanal aynı (gri) dalgalanmayı alır
+    const avg = (mean[0] + mean[1] + mean[2]) / (3 * n) || 1
+    for (let i = 0; i < px.length; i += 4) {
+      const lum = (px[i] + px[i + 1] + px[i + 2]) / 3 / avg
+      const v = Math.max(0, Math.min(255, Math.round(232 * (1 + (lum - 1) * contrast))))
+      px[i] = px[i + 1] = px[i + 2] = v
+    }
+    g.putImageData(data, 0, 0)
+  }
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-  texture.anisotropy = 4
+  softened.set(file, texture)
   return texture
 }
 
-/** Sabit tohumlu rastgele: doku her açılışta aynı görünsün. */
-function seeded(seed: number) {
-  let s = seed
-  return () => {
-    s = (s * 16807) % 2147483647
-    return (s - 1) / 2147483646
-  }
-}
-
-/** Parke: 8 sıra tahta, her tahta hafif farklı ton, kaydırılmış ek yerleri. */
-export function woodTexture(): THREE.Texture {
-  return canvasTexture(512, (g, size) => {
-    const rand = seeded(7)
-    const rows = 8
-    const h = size / rows
-    for (let r = 0; r < rows; r++) {
-      let x = -rand() * 200
-      while (x < size) {
-        const len = 180 + rand() * 160
-        const tone = 196 + Math.round(rand() * 26)
-        g.fillStyle = `rgb(${tone}, ${Math.round(tone * 0.82)}, ${Math.round(tone * 0.62)})`
-        g.fillRect(x, r * h, len, h)
-        // damar çizgileri
-        g.strokeStyle = 'rgba(90, 60, 30, 0.08)'
-        for (let i = 0; i < 4; i++) {
-          const y = r * h + 6 + rand() * (h - 12)
-          g.beginPath()
-          g.moveTo(x, y)
-          g.bezierCurveTo(x + len / 3, y + 3, x + (2 * len) / 3, y - 3, x + len, y)
-          g.stroke()
-        }
-        g.fillStyle = 'rgba(70, 45, 20, 0.35)'
-        g.fillRect(x, r * h, 1.5, h)
-        x += len
-      }
-      g.fillStyle = 'rgba(70, 45, 20, 0.3)'
-      g.fillRect(0, r * h, size, 1.5)
-    }
-  })
-}
-
-/** Fayans: 4×4 açık karo, ince derz. */
-export function tileTexture(): THREE.Texture {
-  return canvasTexture(256, (g, size) => {
-    const rand = seeded(11)
-    const n = 4
-    const c = size / n
-    g.fillStyle = '#bdbdc2'
-    g.fillRect(0, 0, size, size)
-    for (let i = 0; i < n; i++) {
-      for (let j = 0; j < n; j++) {
-        const tone = 236 + Math.round(rand() * 10)
-        g.fillStyle = `rgb(${tone}, ${tone}, ${tone + 2})`
-        g.fillRect(i * c + 2, j * c + 2, c - 4, c - 4)
-      }
-    }
-  })
+/** Yüzeyin haritalarının adresleri, sırasıyla: [normal, pürüzlülük, renk] */
+export function surfaceUrls(surface: Surface): string[] {
+  const base = `${import.meta.env.BASE_URL}textures/${SURFACES[surface].file}`
+  return [`${base}_nor.jpg`, `${base}_rough.jpg`, `${base}_diff.jpg`]
 }
 
 export type FloorKind = 'wood' | 'tile'

@@ -45,6 +45,10 @@ homepilot:
   simulation:
     tick-ms: 5000
 
+  # Sahne çalışınca cihazlar arası bekleme (ms): değişiklikler ekranlarda tek tek, kademeli görünür
+  scenes:
+    stagger-ms: 140
+
   # Web Push (VAPID). Üçünden biri boşsa bildirim gönderimi kapalıdır.
   push:
     public-key: ${HOMEPILOT_VAPID_PUBLIC_KEY:}

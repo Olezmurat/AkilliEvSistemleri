@@ -3,7 +3,7 @@ import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import rawCss from '../../index.css?raw'
 import initScript from '../../../public/theme-init.js?raw'
-import { ThemeMenu } from './ThemeMenu'
+import { ThemeToggle } from './ThemeToggle'
 import { THEME_COLORS } from './useTheme'
 import { renderWithProviders } from '../../test/render'
 
@@ -32,12 +32,22 @@ function setSystemDark(dark: boolean) {
 const html = () => document.documentElement
 const themeColor = () => document.querySelector('meta[name="theme-color"]')!.getAttribute('content')
 
+/** Bir renk saf beyaz ya da saf siyah mı (#fff, #ffffff, #000, #000000) */
+const pure = (hex: string) => /^#(f{3}|f{6}|0{3}|0{6})$/i.test(hex)
+
+/** Bir seçicinin içindeki `--ad: değer;` tanımları; seçici birden çok blokta geçiyorsa hepsi birleşir */
+function block(selector: string): Record<string, string> {
+  const re = new RegExp(String.raw`(?:^|\n)${selector.replace('.', '\\.')} \{([\s\S]*?)\n\}`, 'g')
+  const bodies = [...css.matchAll(re)].map((m) => m[1]).join('\n')
+  return Object.fromEntries([...bodies.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+}
+
 beforeEach(() => {
   systemDark = false
   listeners.clear()
   localStorage.clear()
   html().className = ''
-  document.head.innerHTML = '<meta name="theme-color" content="#fafafa">'
+  document.head.innerHTML = '<meta name="theme-color" content="#eef1f9">'
   stubMatchMedia()
 })
 
@@ -46,37 +56,36 @@ afterEach(() => {
 })
 
 describe('tema', () => {
-  it('defaultsToSystemAndFollowsIt', async () => {
-    systemDark = true
-    renderWithProviders(<ThemeMenu />)
-    expect(html()).toHaveClass('dark')
-    expect(themeColor()).toBe(THEME_COLORS.dark)
-
-    setSystemDark(false)
+  it('singleButtonTogglesBetweenLightAndDark', async () => {
+    renderWithProviders(<ThemeToggle />)
     expect(html()).not.toHaveClass('dark')
-    expect(themeColor()).toBe(THEME_COLORS.light)
 
-    await userEvent.click(screen.getByRole('button', { name: 'Tema' }))
-    expect(screen.getByRole('button', { name: 'Sistem' })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('choiceIsStoredAndApplied', async () => {
-    renderWithProviders(<ThemeMenu />)
-    await userEvent.click(screen.getByRole('button', { name: 'Tema' }))
-
-    await userEvent.click(screen.getByRole('button', { name: 'Koyu' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Koyu temaya geç' }))
     expect(localStorage.getItem('homepilot-theme')).toBe('dark')
     expect(html()).toHaveClass('dark')
     expect(themeColor()).toBe(THEME_COLORS.dark)
 
-    // Seçim sistem ayarını ezer
-    setSystemDark(false)
-    expect(html()).toHaveClass('dark')
-
-    await userEvent.click(screen.getByRole('button', { name: 'Açık' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Açık temaya geç' }))
     expect(localStorage.getItem('homepilot-theme')).toBe('light')
     expect(html()).not.toHaveClass('dark')
-    expect(themeColor()).toBe('#fafafa')
+    expect(themeColor()).toBe(THEME_COLORS.light)
+
+    // Sistem seçeneği yok: menü açılmaz, tek düğme var
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(screen.queryByText('Sistem')).toBeNull()
+  })
+
+  it('firstVisitStartsFromDeviceSettingThenChoiceWins', async () => {
+    systemDark = true
+    renderWithProviders(<ThemeToggle />)
+    expect(html()).toHaveClass('dark')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Açık temaya geç' }))
+    expect(html()).not.toHaveClass('dark')
+
+    // Seçim yapıldıktan sonra cihaz ayarı temayı değiştirmez
+    setSystemDark(true)
+    expect(html()).not.toHaveClass('dark')
   })
 
   it('themeInitScriptAppliesStoredChoiceBeforeRender', () => {
@@ -98,27 +107,33 @@ describe('tema', () => {
     expect('__homepilotTheme' in window).toBe(false)
   })
 
-  it('darkModeOverridesOnlyUnderDarkClass', () => {
-    // Açık temanın değerleri Faz 3 sonundakiyle aynı kalır
+  it('paletteIsTintedNeverPureBlackOrWhite', () => {
+    // Amber lamba iki temada aynı, Tailwind teması gri ölçeği tanımlamaz
     const theme = css.match(/@theme \{([\s\S]*?)\n\}/)![1]
     expect(theme).toContain('--color-lamp: #f59e0b;')
-    expect(theme).toContain('--color-lamp-soft: #fef3c7;')
-    expect(theme).toContain('--color-lamp-ink: #b45309;')
     expect(theme).not.toMatch(/--color-(neutral|white|red)/)
-    expect(css).toMatch(
-      /:root \{\s*font-family: var\(--font-sans\);\s*color: var\(--color-neutral-900\);\s*background: var\(--color-neutral-50\);/,
-    )
 
-    // Gri, beyaz ve kırmızı yeniden tanımları yalnızca .dark seçicisinin içinde
-    const overrides = [...css.matchAll(/--color-(neutral-\d+|white|red-\d+|lamp-ink):/g)]
-    expect(overrides.length).toBeGreaterThan(10)
-    for (const m of overrides) {
-      const before = css.slice(0, m.index)
-      const head = before.slice(0, before.lastIndexOf('{'))
-      const start = Math.max(head.lastIndexOf('}'), head.lastIndexOf(';'), head.lastIndexOf('*/') + 1)
-      const selector = head.slice(start + 1).trim()
-      if (m[1] === 'lamp-ink' && selector === '@theme') continue
-      expect(selector, m[0]).toBe('.dark')
+    for (const selector of [':root', '.dark']) {
+      const vars = block(selector)
+      // kart yüzeyi ve tüm gri ölçek tanımlı, hiçbiri saf beyaz/siyah değil
+      for (const name of [
+        '--color-white',
+        ...[50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950].map((n) => `--color-neutral-${n}`),
+      ]) {
+        expect(vars[name], `${selector} ${name}`).toMatch(/^#[0-9a-f]{6}$/i)
+        expect(pure(vars[name]), `${selector} ${name}`).toBe(false)
+      }
+      // zemin düz renk değil, renk geçişi
+      expect(vars['--app-gradient'], selector).toMatch(/linear-gradient/)
+      expect(vars['--app-gradient'], selector).toMatch(/radial-gradient/)
     }
+    expect(css).toMatch(/\.app-bg \{[^}]*background-image: var\(--app-gradient\)/)
+  })
+
+  it('browserBarColorsMatchTheGradientStart', () => {
+    expect(block(':root')['--app-gradient']).toContain(THEME_COLORS.light)
+    expect(block('.dark')['--app-gradient']).toContain(THEME_COLORS.dark)
+    expect(initScript).toContain(THEME_COLORS.light)
+    expect(initScript).toContain(THEME_COLORS.dark)
   })
 })

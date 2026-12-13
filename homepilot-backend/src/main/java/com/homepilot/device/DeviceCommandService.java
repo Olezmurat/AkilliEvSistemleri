@@ -81,6 +81,36 @@ public class DeviceCommandService {
         }
     }
 
+    /**
+     * Simülasyonun hesapladığı yeni durumu yazar (fırının ısınması, makinenin geri sayımı,
+     * süpürgenin gezmesi) ve {@code DeviceUpdatedEvent} yayınlar. {@code eventAction} boş değilse
+     * olay kaydına SIMULATION aktörüyle yazılır. Yalnızca motor iş parçacığında çağrılmalıdır.
+     */
+    public void applySimulationState(long deviceId, JsonNode next, String eventAction) {
+        Device current = home.get(deviceId).orElse(null);
+        if (current == null) {
+            return;
+        }
+        Instant now = Instant.now();
+        Boolean written =
+                tx.execute(status -> {
+                    if (devices.updateState(deviceId, next, current.version(), now) == 0) {
+                        return false;
+                    }
+                    if (eventAction != null) {
+                        events.insert(deviceId, ActorType.SIMULATION, null, eventAction, null);
+                    }
+                    return true;
+                });
+        if (!Boolean.TRUE.equals(written)) {
+            devices.findById(deviceId).ifPresent(home::put);
+            return;
+        }
+        Device updated = current.withState(next, current.version() + 1, now);
+        home.put(updated);
+        bus.publish(new DeviceUpdatedEvent(DeviceDto.from(updated)));
+    }
+
     private Timer commandTimer(ActorType actor) {
         return Timer.builder("homepilot.device.command")
                 .description("Bir cihaz komutunun motor içindeki süresi")

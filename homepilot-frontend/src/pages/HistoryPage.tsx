@@ -38,9 +38,9 @@ export default function HistoryPage() {
   const energy = useEnergySummary(period)
 
   return (
-    <div className="min-h-svh bg-neutral-50">
+    <div className="min-h-svh app-bg">
       <Header />
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
+      <main className="page-enter mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-8">
         <Card
           title="Sensör geçmişi"
           actions={

@@ -1,0 +1,28 @@
+# Yerel kullanım (bu bilgisayarda): ayrı veritabanı ve sabit üç hesap. Üretimde kullanılmaz.
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/homepilot_yerel}
+homepilot:
+  admin:
+    username: ${HOMEPILOT_ADMIN_USERNAME:evsahibi}
+    password: ${HOMEPILOT_ADMIN_PASSWORD:evsahibi123}
+  # Evdeki hesapların tamamı: açılışta eklenir/düzeltilir, listede olmayanlar silinir.
+  local-accounts:
+    accounts:
+      - username: evsahibi
+        password: evsahibi123
+        display-name: Ev Sahibi
+        role: OWNER
+      - username: cocuk
+        password: cocuk123
+        display-name: Çocuk
+        role: CHILD
+        room: Çocuk Odası
+      - username: uye
+        password: uye123
+        display-name: Üye
+        role: MEMBER
+  push:
+    public-key: ${HOMEPILOT_VAPID_PUBLIC_KEY:BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw}
+    private-key: ${HOMEPILOT_VAPID_PRIVATE_KEY:2OvHAvtYl_kvylten_oQ10QTM22zMC0BNOg4iDZq1Iw}
+    subject: ${HOMEPILOT_VAPID_SUBJECT:mailto:dev@homepilot.local}

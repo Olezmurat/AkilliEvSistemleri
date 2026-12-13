@@ -1,8 +1,19 @@
-import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useContext, useEffect, useRef } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import type { Device } from '../../api/types'
 import { hvacStatus } from '../devices/hvac'
+import { CeilingLight } from './CeilingLight'
+import { damp } from './damp'
+import { DesktopComputer } from './DesktopComputer'
+import { doorOpen } from './movement'
+import { EntryWallContext, NightContext } from './nightContext'
+import { EvCharger, GardenLights, NightLight } from './appliances/GardenModels'
+import { Fridge, Hood, Oven } from './appliances/KitchenModels'
+import { Washer } from './appliances/Washer'
+import { CeilingFan } from './appliances/CeilingFan'
+import { Speaker, TowelRail, WaterHeater } from './appliances/SmallModels'
+import { ambientInvalidate } from './ambient'
 
 /*
  * Cihazların 3D modelleri. Sahne yalnızca bir şey değişirken çizilir (frameloop="demand"): yumuşak
@@ -19,30 +30,32 @@ export interface DevicePalette {
   wood: string
 }
 
-const EPS = 0.002
-
-/** Değeri hedefe yumuşakça yaklaştırır; varmadıysa yeni kare ister. */
-function damp(current: number, target: number, lambda: number, delta: number, invalidate: () => void) {
-  // Boşta beklerken kare çizilmez; ilk karenin uzun süresi geçişi atlatmasın diye sınırlanır.
-  const next = THREE.MathUtils.damp(current, target, lambda, Math.min(delta, 1 / 30))
-  if (Math.abs(next - target) > EPS) invalidate()
-  return Math.abs(next - target) > EPS ? next : target
-}
-
 export function DeviceModel({
   device,
   roomTemp,
+  contact,
   palette,
   animate,
+  castShadow = false,
 }: {
   device: Device
+  /** Tavan lambası gölge düşürür mü: yalnızca içinde bulunulan odada */
+  castShadow?: boolean
   roomTemp?: number
+  /** Temas sensörü (1 açık): giriş kapısı kilidinde kapının, buzdolabında kapağın */
+  contact?: number
   palette: DevicePalette
   animate: boolean
 }) {
   switch (device.type) {
     case 'LIGHT':
-      return <FloorLamp on={device.state.on} brightness={device.state.brightness} palette={palette} />
+      if (/bahçe/i.test(device.name))
+        return <GardenLights on={device.state.on} brightness={device.state.brightness} />
+      if (/gece lambas/i.test(device.name))
+        return <NightLight on={device.state.on} brightness={device.state.brightness} />
+      return (
+        <CeilingLight on={device.state.on} brightness={device.state.brightness} castShadow={castShadow} />
+      )
     case 'THERMOSTAT': {
       const status =
         device.state.mode === 'OFF'
@@ -55,20 +68,60 @@ export function DeviceModel({
     case 'CURTAIN':
       return <CurtainWindow position={device.state.position} />
     case 'PLUG':
-      return /tv|televizyon/i.test(device.name) ? (
+      return /bilgisayar/i.test(device.name) ? (
+        <DesktopComputer on={device.state.on} />
+      ) : /tv|televizyon/i.test(device.name) ? (
         <Television on={device.state.on} palette={palette} />
       ) : /kahve/i.test(device.name) ? (
         <CoffeeMachine on={device.state.on} palette={palette} animate={animate} />
+      ) : /buzdolab/i.test(device.name) ? (
+        <Fridge on={device.state.on} doorOpen={(contact ?? 0) >= 0.5} />
+      ) : /davlumbaz/i.test(device.name) ? (
+        <Hood on={device.state.on} />
+      ) : /hoparl/i.test(device.name) ? (
+        <Speaker on={device.state.on} animate={animate} />
+      ) : /termosifon/i.test(device.name) ? (
+        <WaterHeater on={device.state.on} />
+      ) : /havlupan/i.test(device.name) ? (
+        <TowelRail on={device.state.on} />
+      ) : /şarj/i.test(device.name) ? (
+        <EvCharger on={device.state.on} animate={animate} />
       ) : (
         <PlugBox on={device.state.on} />
       )
     case 'LOCK':
-      return <Door locked={device.state.locked} palette={palette} />
+      return (
+        <Door locked={device.state.locked} open={doorOpen(device.state.locked, contact)} palette={palette} />
+      )
+    case 'OVEN':
+      return <Oven on={device.state.on} currentTemp={device.state.currentTemp} animate={animate} />
+    case 'WASHER':
+      return (
+        <Washer
+          kind={/bulaşık/i.test(device.name) ? 'dish' : 'laundry'}
+          running={device.state.running}
+          animate={animate}
+        />
+      )
+    case 'FAN':
+      return <CeilingFan on={device.state.on} speed={device.state.speed} animate={animate} />
+    case 'VACUUM':
+      // süpürge odalar arasında gezdiği için House3D onu RobotVacuum ile kendisi çizer
+      return null
   }
 }
 
 /** Ayaklı lamba: açıkken abajur parlar (gece bloom ile hale yapar) ve odaya parlaklığıyla orantılı sıcak ışık verir. */
-function FloorLamp({ on, brightness, palette }: { on: boolean; brightness: number; palette: DevicePalette }) {
+/** Ayaklı süs lambası: odanın tavan lambası açıkken onunla birlikte, daha kısık yanar. */
+export function FloorLamp({
+  on,
+  brightness,
+  palette,
+}: {
+  on: boolean
+  brightness: number
+  palette: DevicePalette
+}) {
   const light = useRef<THREE.PointLight>(null)
   const shade = useRef<THREE.MeshStandardMaterial>(null)
   const bulb = useRef<THREE.MeshBasicMaterial>(null)
@@ -154,7 +207,7 @@ function Airflow({ color, animate }: { color: string; animate: boolean }) {
       m.position.set(p.x, -0.2 - t * 0.9, 0.18 + t * 0.6)
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - t)
     })
-    invalidate()
+    ambientInvalidate(invalidate)
   })
   return (
     <>
@@ -169,11 +222,13 @@ function Airflow({ color, animate }: { color: string; animate: boolean }) {
 }
 
 /** Pencere ve perde: konum 100 tamamen açık, 0 kapalı; iki kanat yanlara toplanır. */
+/** Dışarıdan görünen camı ve perdenin dıştan görünüşü cephededir (Exterior.tsx). */
 function CurtainWindow({ position }: { position: number }) {
   const left = useRef<THREE.Mesh>(null)
   const right = useRef<THREE.Mesh>(null)
   const W = 1.8
   const closed = 1 - position / 100
+  const night = useContext(NightContext)
   useFrame(({ invalidate }, delta) => {
     for (const [m, side] of [
       [left.current, -1],
@@ -195,9 +250,9 @@ function CurtainWindow({ position }: { position: number }) {
       <mesh position={[0, 1.4, 0.01]}>
         <boxGeometry args={[W, 1.2, 0.02]} />
         <meshStandardMaterial
-          color="#bfdbfe"
-          emissive="#93c5fd"
-          emissiveIntensity={0.25}
+          color={night ? '#1e2a44' : '#bfdbfe'}
+          emissive={night ? '#0f172a' : '#93c5fd'}
+          emissiveIntensity={night ? 0.4 : 0.25}
           roughness={0.1}
           metalness={0.1}
         />
@@ -285,7 +340,7 @@ function Steam({ animate }: { animate: boolean }) {
       m.scale.setScalar(0.6 + t)
       ;(m.material as THREE.MeshBasicMaterial).opacity = 0.35 * (1 - t)
     })
-    invalidate()
+    ambientInvalidate(invalidate)
   })
   return (
     <>
@@ -319,23 +374,37 @@ function PlugBox({ on }: { on: boolean }) {
   )
 }
 
-/** Giriş kapısı: kilit açılınca menteşesinden içeri döner; tokmaktaki ışık kırmızı (kilitli) ya da yeşil. */
-function Door({ locked, palette }: { locked: boolean; palette: DevicePalette }) {
+/**
+ * Giriş kapısı: temas sensörü "açık" deyince menteşesinden içeri döner; kilitliyken hep kapalıdır.
+ * Tokmaktaki ışık kırmızı (kilitli) ya da yeşil.
+ */
+function Door({ locked, open, palette }: { locked: boolean; open: boolean; palette: DevicePalette }) {
   const leaf = useRef<THREE.Group>(null)
+  const panel = useRef<THREE.Group>(null)
   const W = 1.3
+  const H = 2.08
+  // kesit görünümünde duvar alçalınca kanat da onunla birlikte alçalır (duvarın üstünden taşmasın)
+  const wall = useContext(EntryWallContext)
+  const height = Math.min(H, wall - 0.02)
+  const invalidate = useThree((s) => s.invalidate)
+  // Yalnızca temas değişince hiçbir three özelliği değişmez; dönüşü başlatmak için kare istenir.
+  useEffect(() => invalidate(), [open, invalidate])
   useFrame(({ invalidate }, delta) => {
     if (leaf.current)
-      leaf.current.rotation.y = damp(leaf.current.rotation.y, locked ? 0 : 1.15, 6, delta, invalidate)
+      leaf.current.rotation.y = damp(leaf.current.rotation.y, open ? 1.15 : 0, 6, delta, invalidate)
+    if (panel.current) panel.current.scale.y = damp(panel.current.scale.y, height / H, 8, delta, invalidate)
   })
   const color = locked ? '#ef4444' : '#22c55e'
   return (
     <group position={[-W / 2, 0, 0]}>
       <group ref={leaf}>
-        <mesh position={[W / 2, 0.55, 0]} castShadow>
-          <boxGeometry args={[W, 1.1, 0.06]} />
-          <meshStandardMaterial color={palette.wood} roughness={0.7} />
-        </mesh>
-        <mesh position={[W - 0.15, 0.55, 0.04]}>
+        <group ref={panel}>
+          <mesh position={[W / 2, 1.04, 0]} castShadow>
+            <boxGeometry args={[W, H, 0.06]} />
+            <meshStandardMaterial color={palette.wood} roughness={0.7} />
+          </mesh>
+        </group>
+        <mesh position={[W - 0.15, Math.min(1.0, height - 0.12), 0.04]}>
           <sphereGeometry args={[0.04, 16, 16]} />
           <meshStandardMaterial color={color} emissive={color} emissiveIntensity={3} toneMapped={false} />
         </mesh>

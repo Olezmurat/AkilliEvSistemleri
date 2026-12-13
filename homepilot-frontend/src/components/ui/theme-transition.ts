@@ -1,4 +1,4 @@
-// Magic UI Animated Theme Toggler'dan ayrıldı: tema geçişinin kırpma şekilleri (HomePilot ThemeMenu da kullanır).
+// Magic UI Animated Theme Toggler'dan ayrıldı: tema geçişinin kırpma şekilleri (HomePilot ThemeToggle da kullanır).
 
 export type TransitionVariant =
   'circle' | 'square' | 'triangle' | 'diamond' | 'hexagon' | 'rectangle' | 'star'

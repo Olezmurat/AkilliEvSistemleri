@@ -9,4 +9,6 @@ public record UserDto(
         String displayName,
         Role role,
         boolean enabled,
-        Instant createdAt) {}
+        Instant createdAt,
+        /** Yalnızca çocuk hesabında: kullanabileceği oda */
+        Long roomId) {}

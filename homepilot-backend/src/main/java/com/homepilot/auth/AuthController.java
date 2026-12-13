@@ -2,7 +2,9 @@ package com.homepilot.auth;
 
 import com.homepilot.common.ApiException.TooManyRequestsException;
 import com.homepilot.common.ApiException.UnauthorizedException;
+import com.homepilot.user.Role;
 import com.homepilot.user.User;
+import com.homepilot.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -33,26 +35,35 @@ public class AuthController {
             @NotBlank @Size(max = 50) String username,
             @NotBlank @Size(max = 200) String password) {}
 
-    public record MeResponse(long id, String username, String displayName, String role) {
-        static MeResponse of(User u) {
-            return new MeResponse(u.id(), u.username(), u.displayName(), u.role().name());
-        }
+    /**
+     * @param roomId yalnızca çocuk hesabında: kullanabileceği oda
+     */
+    public record MeResponse(
+            long id, String username, String displayName, String role, Long roomId) {}
+
+    private MeResponse meOf(User u) {
+        Long roomId =
+                u.role() == Role.CHILD ? users.findRoomId(u.id()).orElse(null) : null;
+        return new MeResponse(u.id(), u.username(), u.displayName(), u.role().name(), roomId);
     }
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository contextRepository;
     private final CsrfTokenRepository csrfRepository;
     private final LoginAttemptLimiter limiter;
+    private final UserRepository users;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository contextRepository,
             CsrfTokenRepository csrfRepository,
-            LoginAttemptLimiter limiter) {
+            LoginAttemptLimiter limiter,
+            UserRepository users) {
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
         this.csrfRepository = csrfRepository;
         this.limiter = limiter;
+        this.users = users;
     }
 
     @PostMapping("/login")
@@ -88,12 +99,12 @@ public class AuthController {
         CsrfToken fresh = csrfRepository.generateToken(request);
         csrfRepository.saveToken(fresh, request, response);
 
-        return MeResponse.of((User) auth.getPrincipal());
+        return meOf((User) auth.getPrincipal());
     }
 
     @GetMapping("/me")
     public MeResponse me(@AuthenticationPrincipal User user) {
-        return MeResponse.of(user);
+        return meOf(user);
     }
 
     /** SPA'nın XSRF-TOKEN çerezini almasını sağlar. */

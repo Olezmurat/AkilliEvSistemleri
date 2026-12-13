@@ -8,6 +8,9 @@ export interface FurniturePalette {
   metal: string
   rug: string
   plant: string
+  /** Çocuk odasının iki neşeli rengi: ranzanın yorganları, kilim, oyuncak sandığı */
+  kidA: string
+  kidB: string
 }
 
 export const FURNITURE = {
@@ -20,6 +23,8 @@ export const FURNITURE = {
     metal: '#a1a1aa',
     rug: '#d9d2c5',
     plant: '#5f8a5a',
+    kidA: '#6f93d8',
+    kidB: '#e99a6e',
   },
   dark: {
     fabric: '#5d6670',
@@ -30,5 +35,7 @@ export const FURNITURE = {
     metal: '#71717a',
     rug: '#4a463f',
     plant: '#3f6340',
+    kidA: '#4b6499',
+    kidB: '#a8694a',
   },
 } as const satisfies Record<'light' | 'dark', FurniturePalette>

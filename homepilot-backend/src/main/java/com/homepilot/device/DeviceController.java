@@ -20,10 +20,12 @@ public class DeviceController {
 
     private final HomeState home;
     private final DeviceCommandService commands;
+    private final DeviceAccess access;
 
-    public DeviceController(HomeState home, DeviceCommandService commands) {
+    public DeviceController(HomeState home, DeviceCommandService commands, DeviceAccess access) {
         this.home = home;
         this.commands = commands;
+        this.access = access;
     }
 
     @GetMapping
@@ -46,6 +48,7 @@ public class DeviceController {
             @PathVariable long id,
             @Valid @RequestBody CommandRequest cmd,
             @AuthenticationPrincipal User user) {
+        access.requireControl(user, id);
         return commands.execute(id, cmd, user.id());
     }
 }

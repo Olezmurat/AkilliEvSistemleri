@@ -1,11 +1,13 @@
 import { Pencil, Trash2 } from 'lucide-react'
 import type { User } from '../../api/types'
 import { useToast } from '../../components/toast'
+import { useRooms } from '../devices/useRooms'
 import { useDeleteUser } from './useUsers'
 
-const ROLE_LABELS = { OWNER: 'Ev sahibi', MEMBER: 'Üye' } as const
+const ROLE_LABELS = { OWNER: 'Ev sahibi', MEMBER: 'Üye', CHILD: 'Çocuk' } as const
 
 export function UserList({ users, onEdit }: { users: User[]; onEdit: (user: User) => void }) {
+  const { data: rooms } = useRooms()
   const remove = useDeleteUser()
   const toast = useToast()
 
@@ -19,7 +21,12 @@ export function UserList({ users, onEdit }: { users: User[]; onEdit: (user: User
             </p>
             <p className="flex flex-wrap gap-x-3 text-[13px] text-neutral-500">
               <span className="font-mono text-xs">@{user.username}</span>
-              <span>{ROLE_LABELS[user.role]}</span>
+              <span>
+                {ROLE_LABELS[user.role]}
+                {user.role === 'CHILD' && user.roomId != null && (
+                  <> · {rooms?.find((r) => r.id === user.roomId)?.name ?? 'oda yok'}</>
+                )}
+              </span>
               {!user.enabled && <span>Kapalı</span>}
             </p>
           </div>

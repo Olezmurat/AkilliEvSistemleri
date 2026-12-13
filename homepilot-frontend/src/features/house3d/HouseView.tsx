@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
-import { Box, ChevronDown, X } from 'lucide-react'
+import { ArrowLeft, Box, ChevronDown, X } from 'lucide-react'
 import type { Device, Room } from '../../api/types'
 import { Segmented } from '../../components/Segmented'
 import { useToast } from '../../components/toast'
@@ -41,8 +41,23 @@ function HeatLegend() {
   )
 }
 
+/** İçeri girilen odadan çıkış: kamera kesit görünümüne geri uçar. Esc ve paneli kapatmak da aynı işi yapar. */
+export function ExitRoomButton({ roomName, onExit }: { roomName: string; onExit: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onExit}
+      title={`${roomName} odasından çık (Esc)`}
+      className="rise absolute top-3 left-3 z-30 flex items-center gap-1.5 rounded-full border border-neutral-900/10 bg-neutral-50/90 px-3 py-1.5 text-sm font-medium text-neutral-800 shadow-[var(--shadow-raise)] backdrop-blur-md hover:bg-white focus-visible:outline-2 focus-visible:outline-lamp"
+    >
+      <ArrowLeft size={15} aria-hidden />
+      Dışarı çık
+    </button>
+  )
+}
+
 /** Seçili odanın cihazları: 3D sahnenin yanında açılan panel, kartlar panodakilerle aynı. */
-function RoomPanel({ room, onClose }: { room: Room; onClose: () => void }) {
+export function RoomPanel({ room, onClose }: { room: Room; onClose: () => void }) {
   const temp = room.sensors.find((s) => s.type === 'TEMPERATURE')?.value
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -72,7 +87,7 @@ function RoomPanel({ room, onClose }: { room: Room; onClose: () => void }) {
         {room.devices.length === 0 ? (
           <p className="text-sm text-neutral-500">Bu odada cihaz yok</p>
         ) : (
-          room.devices.map((d) => <DeviceCard key={d.id} device={d} roomTemp={temp} />)
+          room.devices.map((d, i) => <DeviceCard key={d.id} device={d} roomTemp={temp} index={i} />)
         )}
       </div>
     </aside>
@@ -149,13 +164,17 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
       aria-label="3D ev görünümü"
       className="overflow-hidden rounded-xl border border-neutral-900/8 bg-white"
     >
-      <div className="flex items-center gap-3 px-5 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
         <Box size={16} aria-hidden className="text-neutral-500" />
         <h2 className="flex-1 text-[15px] font-medium text-neutral-900">Ev</h2>
         {open && (
           <>
-            <p className="hidden text-xs text-neutral-500 xl:block">
-              Sürükle: döndür · Tekerlek: yakınlaştır · Odaya tıkla: yaklaş · Cihaza tıkla: aç/kapat
+            {/* dokunmatikte yalnız kısa ipucu: tek parmak sayfayı kaydırır */}
+            <p className="order-last w-full text-xs text-neutral-500 [@media(pointer:fine)]:hidden">
+              İki parmakla döndür ve yaklaş · Odaya dokun: içeri gir · Cihaza dokun: aç/kapat
+            </p>
+            <p className="hidden text-xs text-neutral-500 [@media(pointer:fine)]:xl:block">
+              Sürükle: döndür · Eve tıkla ya da +: içini aç · Odaya tıkla: içeri gir · Cihaza tıkla: aç/kapat
             </p>
             <Segmented label="Görünüm" options={MODES} value={mode} onChange={setMode} />
           </>
@@ -178,7 +197,7 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
         <div
           className="relative isolate h-[340px] border-t border-neutral-900/8 transition-[background-color] duration-1000 ease-out sm:h-[460px]"
           style={{
-            backgroundColor: `color-mix(in oklab, #12141b ${Math.round(night * 88)}%, var(--color-neutral-100))`,
+            backgroundColor: `color-mix(in oklab, #111530 ${Math.round(night * 88)}%, var(--color-neutral-100))`,
           }}
         >
           <Suspense
@@ -201,8 +220,9 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
           </Suspense>
           {mode === 'heat' && <HeatLegend />}
           {selected && <RoomPanel room={selected} onClose={() => setSelectedId(null)} />}
+          {selected && <ExitRoomButton roomName={selected.name} onExit={() => setSelectedId(null)} />}
           {night > 0.5 && !selected && (
-            <span className="pointer-events-none absolute top-3 right-4 rounded-full bg-black/40 px-2.5 py-1 text-[11px] text-white/80">
+            <span className="pointer-events-none absolute top-3 right-4 rounded-full bg-[#0d1122]/55 px-2.5 py-1 text-[11px] text-[#e8ebf5]/85">
               Gece
             </span>
           )}

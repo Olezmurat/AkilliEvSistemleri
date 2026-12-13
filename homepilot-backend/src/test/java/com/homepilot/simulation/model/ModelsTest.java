@@ -217,4 +217,66 @@ class ModelsTest {
         // taban 80 + lamba 8 + priz 120 + çalışan klima 1200 + boşta bekleyen klima 50
         assertThat(watts).isCloseTo(80 + 8 + 120 + 1200 + 50, within(0.001));
     }
+
+    private static double watts(DeviceType type, String state) {
+        Device d =
+                new Device(
+                        1,
+                        1,
+                        "x",
+                        type,
+                        JsonMapper.builder().build().readTree(state),
+                        0,
+                        Instant.now());
+        return EnergyModel.totalWatts(List.of(d), Map.of()) - EnergyModel.BASE_LOAD_W;
+    }
+
+    @Test
+    void ovenDrawsFullPowerWhileHeating() {
+        assertThat(watts(DeviceType.OVEN, "{\"on\":true,\"targetTemp\":180,\"currentTemp\":100}"))
+                .isEqualTo(2000);
+        assertThat(watts(DeviceType.OVEN, "{\"on\":true,\"targetTemp\":180,\"currentTemp\":179}"))
+                .isEqualTo(600);
+        assertThat(watts(DeviceType.OVEN, "{\"on\":false,\"targetTemp\":180,\"currentTemp\":100}"))
+                .isEqualTo(0);
+    }
+
+    @Test
+    void washerDraws1200WhileRunning() {
+        assertThat(
+                        watts(
+                                DeviceType.WASHER,
+                                "{\"running\":true,\"program\":\"ECO\",\"remainingMin\":40}"))
+                .isEqualTo(1200);
+        assertThat(
+                        watts(
+                                DeviceType.WASHER,
+                                "{\"running\":false,\"program\":\"ECO\",\"remainingMin\":0}"))
+                .isEqualTo(0);
+    }
+
+    @Test
+    void fanScalesWithSpeed() {
+        assertThat(watts(DeviceType.FAN, "{\"on\":true,\"speed\":3}")).isEqualTo(45);
+        assertThat(watts(DeviceType.FAN, "{\"on\":false,\"speed\":3}")).isEqualTo(0);
+    }
+
+    @Test
+    void dockedVacuumChargesAt30W() {
+        assertThat(
+                        watts(
+                                DeviceType.VACUUM,
+                                "{\"status\":\"DOCKED\",\"battery\":60,\"roomId\":null,\"roomMin\":0}"))
+                .isEqualTo(30);
+        assertThat(
+                        watts(
+                                DeviceType.VACUUM,
+                                "{\"status\":\"DOCKED\",\"battery\":100,\"roomId\":null,\"roomMin\":0}"))
+                .isEqualTo(0);
+        assertThat(
+                        watts(
+                                DeviceType.VACUUM,
+                                "{\"status\":\"CLEANING\",\"battery\":60,\"roomId\":1,\"roomMin\":0}"))
+                .isEqualTo(0);
+    }
 }

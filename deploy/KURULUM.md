@@ -82,7 +82,7 @@ sudo chmod 640 /etc/homepilot/homepilot.env
 - `SPRING_PROFILES_ACTIVE=prod` olarak kalmalı.
 - `HOMEPILOT_DOMAIN`: evinizin alan adı, ör. `ev.ornek.com`. Uygulama bunu kullanmaz; aynı değeri aşağıda Caddy'nin dosyasına yazın.
 - `DB_PASSWORD`: 2. adımda belirlediğiniz şifre.
-- `HOMEPILOT_ADMIN_PASSWORD`: en az 10 karakter. Bu hesap yalnızca hiç kullanıcı yokken, ilk açılışta oluşturulur. Girişten sonra şifreyi **Ayarlar → Kullanıcılar**'dan değiştirebilirsiniz.
+- `HOMEPILOT_ADMIN_PASSWORD`: en az 6 karakter. Bu hesap yalnızca hiç kullanıcı yokken, ilk açılışta oluşturulur. Girişten sonra şifreyi **Ayarlar → Kullanıcılar**'dan değiştirebilirsiniz.
 - `HOMEPILOT_VAPID_PUBLIC_KEY`, `HOMEPILOT_VAPID_PRIVATE_KEY`, `HOMEPILOT_VAPID_SUBJECT`: telefon ve tarayıcı bildirimleri için. Node.js yüklü herhangi bir bilgisayarda bir kez üretin:
 
   ```bash
