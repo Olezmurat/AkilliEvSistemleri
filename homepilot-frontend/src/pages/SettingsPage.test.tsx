@@ -18,6 +18,7 @@ const users: User[] = [
     role: 'OWNER',
     enabled: true,
     createdAt: '2026-12-01T10:00:00Z',
+    roomId: null,
   },
   {
     id: 2,
@@ -26,6 +27,7 @@ const users: User[] = [
     role: 'MEMBER',
     enabled: false,
     createdAt: '2026-12-02T10:00:00Z',
+    roomId: null,
   },
 ]
 
@@ -121,7 +123,7 @@ describe('SettingsPage', () => {
       expect(calls).toContainEqual({
         method: 'POST',
         path: '/users',
-        body: { username: 'mehmet', displayName: 'Mehmet', password: 'sifre-12345', role: 'MEMBER' },
+        body: { username: 'mehmet', displayName: 'Mehmet', password: 'sifre-12345', role: 'MEMBER', roomId: null },
       }),
     )
     expect(await screen.findByText('@mehmet')).toBeInTheDocument()
@@ -156,7 +158,7 @@ describe('SettingsPage', () => {
       expect(calls).toContainEqual({
         method: 'PUT',
         path: '/users/2',
-        body: { displayName: 'Ayşe', role: 'MEMBER', enabled: true, password: null },
+        body: { displayName: 'Ayşe', role: 'MEMBER', enabled: true, password: null, roomId: null },
       }),
     )
   })

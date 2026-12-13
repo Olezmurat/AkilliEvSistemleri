@@ -7,7 +7,6 @@ import { ToastProvider } from './components/Toaster'
 import { LoginPage } from './features/auth/LoginPage'
 import { RequireAuth } from './features/auth/RequireAuth'
 import { useLiveStream } from './features/live/useLiveStream'
-import { DemoPanel } from './features/demo/DemoPanel'
 import { DashboardPage } from './pages/DashboardPage'
 
 // Grafik kütüphanesi büyük: yalnızca grafik sayfası açılınca indirilir.
@@ -21,7 +20,6 @@ function SignedInLayout() {
   return (
     <>
       <Outlet />
-      <DemoPanel />
     </>
   )
 }

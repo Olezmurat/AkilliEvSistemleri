@@ -3,7 +3,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DeviceCard } from './DeviceCard'
 import { jsonResponse, mockApi, renderWithProviders } from '../../test/render'
-import { light, lock, rooms, thermostat } from '../../test/fixtures'
+import { fan, light, lock, oven, rooms, thermostat, vacuum, washer } from '../../test/fixtures'
 import type { Device } from '../../api/types'
 
 function captureCommands(device: Device) {
@@ -73,5 +73,64 @@ describe('DeviceCard', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Salon Lambası aç/kapa' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Parlaklık 0 ile 100 arasında olmalı')
+  })
+
+  it('ovenCardShowsCurrentAndTargetTemp', async () => {
+    const bodies = captureCommands(oven)
+    renderWithProviders(<DeviceCard device={oven} />)
+    expect(screen.getByText('Şu an 142 °C')).toBeInTheDocument()
+    expect(screen.getByText('180 °C')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Isınma' })).toHaveAttribute('aria-valuenow', '79')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fırın sıcaklığını artır' }))
+    await waitFor(() => expect(bodies).toEqual([{ action: 'SET_TARGET_TEMP', value: 205 }]))
+  })
+
+  it('washerStartSendsProgram', async () => {
+    const bodies = captureCommands(washer)
+    renderWithProviders(<DeviceCard device={washer} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hızlı' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Başlat' }))
+    await waitFor(() => expect(bodies).toEqual([{ action: 'START', value: 'HIZLI' }]))
+  })
+
+  it('runningWasherShowsRemainingAndLocksProgram', async () => {
+    const running = { ...washer, state: { running: true, program: 'ECO', remainingMin: 72 } } as Device
+    const bodies = captureCommands(running)
+    renderWithProviders(<DeviceCard device={running} />)
+    expect(screen.getByText('Kalan 1 sa 12 dk')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Hızlı' })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Durdur' }))
+    await waitFor(() => expect(bodies).toEqual([{ action: 'STOP' }]))
+  })
+
+  it('fanSpeedSendsSetSpeed', async () => {
+    const bodies = captureCommands(fan)
+    renderWithProviders(<DeviceCard device={fan} />)
+
+    await userEvent.click(screen.getByRole('button', { name: '3' }))
+    await waitFor(() => expect(bodies).toEqual([{ action: 'SET_SPEED', value: 3 }]))
+  })
+
+  it('vacuumButtonsFollowStatus', async () => {
+    const bodies = captureCommands(vacuum)
+    const { unmount, client } = renderWithProviders(<DeviceCard device={vacuum} />)
+    client.setQueryData(['rooms'], rooms(vacuum))
+    expect(screen.getByText('İstasyonda')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Pil' })).toHaveAttribute('aria-valuenow', '100')
+    await userEvent.click(screen.getByRole('button', { name: 'Temizle' }))
+    await waitFor(() => expect(bodies).toEqual([{ action: 'START' }]))
+    unmount()
+
+    const cleaning = {
+      ...vacuum,
+      state: { status: 'CLEANING', battery: 80, roomId: 1, roomMin: 2 },
+    } as Device
+    const r = renderWithProviders(<DeviceCard device={cleaning} />)
+    r.client.setQueryData(['rooms'], rooms(cleaning))
+    expect(await screen.findByText('Temizliyor: Salon')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'İstasyona dön' })).toBeInTheDocument()
   })
 })

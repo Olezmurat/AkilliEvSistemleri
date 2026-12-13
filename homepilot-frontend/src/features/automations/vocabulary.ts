@@ -1,4 +1,5 @@
-import type { CommandAction, DeviceType, JsonValue, ThermostatMode } from '../../api/types'
+import type { CommandAction, DeviceType, JsonValue, ThermostatMode, WasherProgram } from '../../api/types'
+import { OVEN_MAX, OVEN_MIN, PROGRAM_LABELS } from '../devices/appliances'
 
 export const MODE_LABELS: Record<ThermostatMode, string> = {
   OFF: 'Kapalı',
@@ -65,6 +66,41 @@ export function commandOptions(type: DeviceType | undefined): CommandOption[] {
         { key: 'LOCK', label: 'Kilitle', action: 'LOCK' },
         { key: 'UNLOCK', label: 'Kilidi aç', action: 'UNLOCK' },
       ]
+    case 'OVEN':
+      return [
+        ...power(),
+        {
+          key: 'SET_TARGET_TEMP',
+          label: 'Hedef sıcaklık',
+          action: 'SET_TARGET_TEMP',
+          numeric: { min: OVEN_MIN, max: OVEN_MAX, step: 5, initial: 180 },
+        },
+      ]
+    case 'FAN':
+      return [
+        ...power(),
+        {
+          key: 'SET_SPEED',
+          label: 'Hız',
+          action: 'SET_SPEED',
+          numeric: { min: 1, max: 3, step: 1, initial: 2 },
+        },
+      ]
+    case 'WASHER':
+      return [
+        ...(Object.keys(PROGRAM_LABELS) as WasherProgram[]).map((p) => ({
+          key: `START:${p}`,
+          label: `Başlat: ${PROGRAM_LABELS[p]}`,
+          action: 'START' as const,
+          value: p,
+        })),
+        { key: 'STOP', label: 'Durdur', action: 'STOP' },
+      ]
+    case 'VACUUM':
+      return [
+        { key: 'START', label: 'Temizle', action: 'START' },
+        { key: 'DOCK', label: 'İstasyona dön', action: 'DOCK' },
+      ]
     default:
       return []
   }
@@ -73,6 +109,7 @@ export function commandOptions(type: DeviceType | undefined): CommandOption[] {
 /** Kayıtlı bir komutun seçenek anahtarı (sayısal komutlarda değer anahtara girmez). */
 export function commandKey(action: CommandAction, value: JsonValue | undefined): string {
   if (action === 'SET_POWER' || action === 'SET_MODE') return `${action}:${String(value)}`
+  if (action === 'START' && typeof value === 'string') return `START:${value}`
   return action
 }
 
@@ -107,6 +144,8 @@ export function stateOptions(type: DeviceType | undefined): StateOption[] {
   switch (type) {
     case 'LIGHT':
     case 'PLUG':
+    case 'OVEN':
+    case 'FAN':
       return [
         opt('on', true, 'açık', 'açılınca', 'açıkken'),
         opt('on', false, 'kapalı', 'kapanınca', 'kapalıyken'),

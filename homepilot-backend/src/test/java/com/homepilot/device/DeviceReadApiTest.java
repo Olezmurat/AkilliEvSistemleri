@@ -18,13 +18,17 @@ class DeviceReadApiTest extends ApiTest {
         MockHttpSession s = loginAsOwner();
         mvc.perform(get("/api/v1/rooms").session(s))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(5)))
+                .andExpect(jsonPath("$", hasSize(7)))
                 .andExpect(jsonPath("$[0].name").value("Salon"))
-                .andExpect(jsonPath("$[0].devices", hasSize(4)))
+                .andExpect(jsonPath("$[0].devices", hasSize(7)))
                 .andExpect(jsonPath("$[0].devices[0].name").value("Salon Lambası"))
                 .andExpect(jsonPath("$[0].devices[0].type").value("LIGHT"))
                 .andExpect(jsonPath("$[0].devices[0].state.brightness").isNumber())
-                .andExpect(jsonPath("$[4].name").value("Koridor"));
+                .andExpect(jsonPath("$[4].name").value("Koridor"))
+                .andExpect(jsonPath("$[5].name").value("Çocuk Odası"))
+                .andExpect(jsonPath("$[5].devices", hasSize(3)))
+                .andExpect(jsonPath("$[6].name").value("Bahçe"))
+                .andExpect(jsonPath("$[6].devices", hasSize(3)));
     }
 
     @Test
@@ -33,9 +37,9 @@ class DeviceReadApiTest extends ApiTest {
         long mutfakId = roomId(s, 1);
         mvc.perform(get("/api/v1/devices").param("roomId", String.valueOf(mutfakId)).session(s))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$", hasSize(6)))
                 .andExpect(jsonPath("$[*].roomId", everyItem(is((int) mutfakId))));
-        mvc.perform(get("/api/v1/devices").session(s)).andExpect(jsonPath("$", hasSize(12)));
+        mvc.perform(get("/api/v1/devices").session(s)).andExpect(jsonPath("$", hasSize(29)));
     }
 
     @Test

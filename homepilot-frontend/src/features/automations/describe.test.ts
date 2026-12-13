@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeRule } from './describe'
+import { describeCommand, describeRule } from './describe'
 import { light, lock, outdoor, salonTemp, thermostat } from '../../test/fixtures'
 import type { Rule, Scene } from '../../api/types'
 
@@ -60,5 +60,16 @@ describe('describeRule', () => {
       actions: [{ type: 'DEVICE_COMMAND', deviceId: 98, action: 'SET_POWER', value: false }],
     }
     expect(describeRule(rule, ctx)).toBe('Sensör #99 1 altına inince → Cihaz #98: Kapat')
+  })
+
+  it('describesNewCommands', () => {
+    expect(describeCommand('SET_SPEED', 3)).toBe('Hız 3')
+    expect(describeCommand('START', 'ECO')).toBe('Başlat: Eko')
+    expect(describeCommand('START', undefined)).toBe('Başlat')
+    expect(describeCommand('STOP', undefined)).toBe('Durdur')
+    expect(describeCommand('DOCK', undefined)).toBe('İstasyona dön')
+    expect(describeCommand('FINISHED', null)).toBe('Program bitti')
+    expect(describeCommand('CLEANING', null)).toBe('Temizliğe başladı')
+    expect(describeCommand('DOCKED', null)).toBe('İstasyona döndü')
   })
 })

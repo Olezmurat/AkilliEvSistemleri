@@ -12,10 +12,10 @@ import org.junit.jupiter.api.Test;
 class SensorApiTest extends ApiTest {
 
     @Test
-    void listsSixteenSensorsWithHouseWideOnes() throws Exception {
+    void listsAllSensorsWithHouseWideOnes() throws Exception {
         mvc.perform(get("/api/v1/sensors").session(loginAsOwner()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$", hasSize(16)))
+                .andExpect(jsonPath("$", hasSize(28)))
                 .andExpect(
                         jsonPath(
                                 "$[?(@.roomId == null)].name",
@@ -33,8 +33,8 @@ class SensorApiTest extends ApiTest {
                 .andExpect(jsonPath("$[0].sensors", hasSize(4)))
                 .andExpect(jsonPath("$[0].sensors[0].roomId").isNumber())
                 .andExpect(jsonPath("$[3].name").value("Banyo"))
-                .andExpect(jsonPath("$[3].sensors", hasSize(2)))
-                .andExpect(jsonPath("$[0].devices", hasSize(4)));
+                .andExpect(jsonPath("$[3].sensors", hasSize(3)))
+                .andExpect(jsonPath("$[0].devices", hasSize(7)));
     }
 
     @Test

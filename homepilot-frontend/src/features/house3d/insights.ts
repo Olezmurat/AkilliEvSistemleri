@@ -3,7 +3,8 @@ import { hvacStatus } from '../devices/hvac'
 
 /**
  * Cihazın şu anki gücü, watt. Sunucudaki EnergyModel.totalWatts'ın cihaz başına aynısı: lamba en fazla
- * 10 W (parlaklıkla orantılı), priz kendi gücü, klima çalışırken 1200 W, açık ama beklemedeyken 50 W.
+ * 10 W (parlaklıkla orantılı), priz kendi gücü, klima çalışırken 1200 W, açık ama beklemedeyken 50 W; fırın ısınırken 2000 W, sıcaklığı korurken
+ * 600 W; çalışan makine 1200 W; vantilatör hız başına 15 W; şarj olan süpürge 30 W.
  */
 export function devicePowerW(device: Device, roomTemp?: number): number {
   switch (device.type) {
@@ -18,6 +19,15 @@ export function devicePowerW(device: Device, roomTemp?: number): number {
       const status = hvacStatus(roomTemp, mode, targetTemp)
       return status === 'Isıtıyor' || status === 'Soğutuyor' ? 1200 : 50
     }
+    case 'OVEN':
+      if (!device.state.on) return 0
+      return device.state.currentTemp < device.state.targetTemp - 2 ? 2000 : 600
+    case 'WASHER':
+      return device.state.running ? 1200 : 0
+    case 'FAN':
+      return device.state.on ? 15 * device.state.speed : 0
+    case 'VACUUM':
+      return device.state.status === 'DOCKED' && device.state.battery < 100 ? 30 : 0
     case 'CURTAIN':
     case 'LOCK':
       return 0

@@ -1,5 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Role, User } from '../../api/types'
+import { useRooms } from '../devices/useRooms'
 import { useCreateUser, useUpdateUser } from './useUsers'
 
 const input =
@@ -23,6 +24,14 @@ export function UserForm({ user, onClose }: { user?: User; onClose: () => void }
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>(user?.role ?? 'MEMBER')
   const [enabled, setEnabled] = useState(user?.enabled ?? true)
+  const { data: rooms } = useRooms()
+  const indoor = rooms?.filter((r) => r.name !== 'Bahçe') ?? []
+  const [roomId, setRoomId] = useState<number | null>(user?.roomId ?? null)
+  const child = role === 'CHILD'
+  // çocuk hesabında oda zorunlu; seçilmediyse ilk odayı (ya da adında "Çocuk" geçeni) öner
+  const room = child
+    ? (roomId ?? indoor.find((r) => /çocuk/i.test(r.name))?.id ?? indoor[0]?.id ?? null)
+    : null
   const mutation = user ? updateUser : create
   const title = user ? 'Kullanıcıyı düzenle' : 'Yeni kullanıcı'
 
@@ -30,11 +39,14 @@ export function UserForm({ user, onClose }: { user?: User; onClose: () => void }
     e.preventDefault()
     if (user) {
       updateUser.mutate(
-        { id: user.id, input: { displayName, role, enabled, password: password === '' ? null : password } },
+        {
+          id: user.id,
+          input: { displayName, role, enabled, password: password === '' ? null : password, roomId: room },
+        },
         { onSuccess: onClose },
       )
     } else {
-      create.mutate({ username, displayName, password, role }, { onSuccess: onClose })
+      create.mutate({ username, displayName, password, role, roomId: room }, { onSuccess: onClose })
     }
   }
 
@@ -73,17 +85,39 @@ export function UserForm({ user, onClose }: { user?: User; onClose: () => void }
             value={password}
             autoComplete="new-password"
             required={user === undefined}
-            placeholder={user ? 'Boş bırakılırsa değişmez' : 'En az 10 karakter'}
+            placeholder={user ? 'Boş bırakılırsa değişmez' : 'En az 6 karakter'}
             onChange={(e) => setPassword(e.target.value)}
           />
         </Field>
         <Field label="Rol">
           <select className={input} value={role} onChange={(e) => setRole(e.target.value as Role)}>
             <option value="MEMBER">Üye</option>
+            <option value="CHILD">Çocuk (yalnız kendi odası)</option>
             <option value="OWNER">Ev sahibi</option>
           </select>
         </Field>
       </div>
+      {child && (
+        <div className="flex flex-wrap gap-4">
+          <Field label="Kullanabileceği oda">
+            <select
+              className={input}
+              value={room ?? ''}
+              required
+              onChange={(e) => setRoomId(Number(e.target.value))}
+            >
+              {indoor.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <p className="min-w-0 flex-1 self-end pb-2 text-[13px] text-neutral-500">
+            Evin geri kalanını görür ama değiştiremez; sahneleri çalıştıramaz.
+          </p>
+        </div>
+      )}
       {user && (
         <label className="flex items-center gap-2 text-sm text-neutral-700">
           <input

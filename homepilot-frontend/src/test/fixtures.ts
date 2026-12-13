@@ -30,6 +30,44 @@ export const lock: Device = {
   updatedAt: '2026-12-11T00:00:00Z',
 }
 
+const T = '2026-12-11T00:00:00Z'
+export const oven: Device = {
+  id: 17,
+  roomId: 2,
+  name: 'Fırın',
+  type: 'OVEN',
+  state: { on: true, targetTemp: 180, currentTemp: 142 },
+  version: 0,
+  updatedAt: T,
+}
+export const washer: Device = {
+  id: 18,
+  roomId: 4,
+  name: 'Çamaşır Makinesi',
+  type: 'WASHER',
+  state: { running: false, program: 'NORMAL', remainingMin: 0 },
+  version: 0,
+  updatedAt: T,
+}
+export const fan: Device = {
+  id: 19,
+  roomId: 1,
+  name: 'Tavan Vantilatörü',
+  type: 'FAN',
+  state: { on: true, speed: 2 },
+  version: 0,
+  updatedAt: T,
+}
+export const vacuum: Device = {
+  id: 20,
+  roomId: 1,
+  name: 'Robot Süpürge',
+  type: 'VACUUM',
+  state: { status: 'DOCKED', battery: 100, roomId: null, roomMin: 0 },
+  version: 0,
+  updatedAt: T,
+}
+
 export function rooms(...devices: Device[]): Room[] {
   return [{ id: 1, name: 'Salon', sortOrder: 1, devices, sensors: [] }]
 }
@@ -51,3 +89,5 @@ export const salonWindow = sensor(4, 1, 'Salon Penceresi', 'CONTACT', '', 1)
 export const entranceDoor = sensor(14, 5, 'Giriş Kapısı', 'CONTACT', '', 1)
 export const outdoor = sensor(15, null, 'Dış Sıcaklık', 'TEMPERATURE', '°C', 8)
 export const totalPower = sensor(16, null, 'Toplam Güç', 'ENERGY', 'W', 1280)
+export const gasDetector = sensor(22, 2, 'Gaz Dedektörü', 'GAS', '', 1)
+export const waterLeak = sensor(24, 4, 'Su Kaçak Sensörü', 'WATER_LEAK', '', 0)

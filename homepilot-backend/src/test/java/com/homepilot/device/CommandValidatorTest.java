@@ -97,4 +97,117 @@ class CommandValidatorTest {
                 .isInstanceOf(BadRequestException.class)
                 .hasMessage(message);
     }
+
+    static final JsonNode OVEN = node("{\"on\":false,\"targetTemp\":180,\"currentTemp\":21}");
+    static final JsonNode WASHER_IDLE =
+            node("{\"running\":false,\"program\":\"ECO\",\"remainingMin\":0}");
+
+    @Test
+    void ovenRejectsOutOfRangeTemp() {
+        assertThat(
+                        validator
+                                .apply(DeviceType.OVEN, OVEN, cmd("SET_TARGET_TEMP", "200"))
+                                .path("targetTemp")
+                                .asInt())
+                .isEqualTo(200);
+        assertThat(
+                        validator
+                                .apply(DeviceType.OVEN, OVEN, cmd("SET_POWER", "true"))
+                                .path("on")
+                                .asBoolean())
+                .isTrue();
+        for (String bad : new String[] {"45", "255", "182", "\"x\""}) {
+            assertThatThrownBy(() ->
+                            validator.apply(DeviceType.OVEN, OVEN, cmd("SET_TARGET_TEMP", bad)))
+                    .isInstanceOf(BadRequestException.class)
+                    .hasMessage(CommandValidator.INVALID_OVEN_TEMP);
+        }
+    }
+
+    @Test
+    void washerStartSetsProgramDuration() {
+        JsonNode next = validator.apply(DeviceType.WASHER, WASHER_IDLE, cmd("START", "\"NORMAL\""));
+        assertThat(next)
+                .isEqualTo(node("{\"running\":true,\"program\":\"NORMAL\",\"remainingMin\":90}"));
+        assertThat(
+                        validator
+                                .apply(DeviceType.WASHER, WASHER_IDLE, cmd("START", "\"HIZLI\""))
+                                .path("remainingMin")
+                                .asInt())
+                .isEqualTo(30);
+        assertThatThrownBy(() ->
+                        validator.apply(DeviceType.WASHER, WASHER_IDLE, cmd("START", "\"KAYNAT\"")))
+                .isInstanceOf(BadRequestException.class);
+    }
+
+    @Test
+    void stopOnIdleWasherIsNoOp() {
+        assertThat(validator.apply(DeviceType.WASHER, WASHER_IDLE, cmd("STOP", null)))
+                .isEqualTo(WASHER_IDLE);
+        JsonNode running = node("{\"running\":true,\"program\":\"ECO\",\"remainingMin\":40}");
+        assertThat(validator.apply(DeviceType.WASHER, running, cmd("STOP", null)))
+                .isEqualTo(node("{\"running\":false,\"program\":\"ECO\",\"remainingMin\":0}"));
+    }
+
+    @Test
+    void startWhileRunningIsRejected() {
+        JsonNode running = node("{\"running\":true,\"program\":\"ECO\",\"remainingMin\":40}");
+        assertThatThrownBy(() ->
+                        validator.apply(DeviceType.WASHER, running, cmd("START", "\"HIZLI\"")))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Makine çalışıyor");
+    }
+
+    @Test
+    void fanSpeedRange() {
+        JsonNode fan = node("{\"on\":false,\"speed\":2}");
+        assertThat(
+                        validator
+                                .apply(DeviceType.FAN, fan, cmd("SET_SPEED", "3"))
+                                .path("speed")
+                                .asInt())
+                .isEqualTo(3);
+        assertThat(
+                        validator
+                                .apply(DeviceType.FAN, fan, cmd("SET_POWER", "true"))
+                                .path("on")
+                                .asBoolean())
+                .isTrue();
+        for (String bad : new String[] {"0", "4"}) {
+            assertThatThrownBy(() -> validator.apply(DeviceType.FAN, fan, cmd("SET_SPEED", bad)))
+                    .isInstanceOf(BadRequestException.class);
+        }
+    }
+
+    @Test
+    void vacuumStartNeedsBattery() {
+        JsonNode docked =
+                node("{\"status\":\"DOCKED\",\"battery\":100,\"roomId\":null,\"roomMin\":0}");
+        assertThat(
+                        validator
+                                .apply(DeviceType.VACUUM, docked, cmd("START", null))
+                                .path("status")
+                                .asString())
+                .isEqualTo("CLEANING");
+        JsonNode weak =
+                node("{\"status\":\"DOCKED\",\"battery\":15,\"roomId\":null,\"roomMin\":0}");
+        assertThatThrownBy(() -> validator.apply(DeviceType.VACUUM, weak, cmd("START", null)))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessage("Pil yetersiz");
+    }
+
+    @Test
+    void dockWhileDockedIsNoOp() {
+        JsonNode docked =
+                node("{\"status\":\"DOCKED\",\"battery\":80,\"roomId\":null,\"roomMin\":0}");
+        assertThat(validator.apply(DeviceType.VACUUM, docked, cmd("DOCK", null))).isEqualTo(docked);
+        JsonNode cleaning =
+                node("{\"status\":\"CLEANING\",\"battery\":80,\"roomId\":1,\"roomMin\":2}");
+        assertThat(
+                        validator
+                                .apply(DeviceType.VACUUM, cleaning, cmd("DOCK", null))
+                                .path("status")
+                                .asString())
+                .isEqualTo("RETURNING");
+    }
 }

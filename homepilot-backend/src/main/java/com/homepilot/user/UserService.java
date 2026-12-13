@@ -17,7 +17,7 @@ public class UserService {
     static final String USERNAME_MSG =
             "Kullanıcı adı 3–50 karakter olmalı; yalnızca harf, rakam, nokta, tire ve alt çizgi";
     static final String DISPLAY_NAME_MSG = "Görünen ad 1 ile 100 karakter arasında olmalı";
-    static final String PASSWORD_MSG = "Şifre en az 10 karakter olmalı";
+    static final String PASSWORD_MSG = "Şifre en az 6 karakter olmalı";
     static final String PASSWORD_TOO_LONG_MSG =
             "Şifre en fazla 72 bayt olabilir (Türkçe harfler 2 bayt sayılır)";
     static final String DUPLICATE_MSG = "Bu kullanıcı adı zaten kullanılıyor";
@@ -43,9 +43,10 @@ public class UserService {
     @Transactional
     public UserDto create(UserRequests.Create req) {
         String hash = hash(req.password());
+        Long roomId = roomFor(req.role(), req.roomId());
         long id;
         try {
-            id = users.insert(req.username(), hash, req.displayName().strip(), req.role());
+            id = users.insert(req.username(), hash, req.displayName().strip(), req.role(), roomId);
         } catch (DuplicateKeyException e) {
             throw new ConflictException(DUPLICATE_MSG);
         }
@@ -58,11 +59,13 @@ public class UserService {
         Role role = req.role();
         String hash =
                 req.password() == null || req.password().isEmpty() ? null : hash(req.password());
+        Long roomId = roomFor(role, req.roomId());
         boolean staysOwner = role == Role.OWNER && req.enabled();
         guardLastOwner(id, staysOwner);
-        if (!users.update(id, displayName, role, req.enabled(), hash)) {
+        if (!users.update(id, displayName, role, req.enabled(), hash, roomId)) {
             throw new NotFoundException(NOT_FOUND_MSG);
         }
+        // rol ve oda değişikliği açık oturumlarda hemen geçerli (SessionUserRefreshFilter, DeviceAccess)
         if (!req.enabled()) {
             publisher.publishEvent(new UserAccessRevoked(id));
         }
@@ -88,6 +91,17 @@ public class UserService {
         if (losesOne && owners.size() == 1) {
             throw new ConflictException(LAST_OWNER_MSG);
         }
+    }
+
+    /** Çocuk hesabında oda zorunlu ve var olmalı; diğer rollerde oda tutulmaz. */
+    private Long roomFor(Role role, Long roomId) {
+        if (role != Role.CHILD) {
+            return null;
+        }
+        if (roomId == null || !users.roomExists(roomId)) {
+            throw new BadRequestException(UserRequests.CHILD_ROOM_MSG);
+        }
+        return roomId;
     }
 
     private UserDto find(long id) {

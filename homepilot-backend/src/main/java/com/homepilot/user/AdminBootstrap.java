@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 public class AdminBootstrap implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrap.class);
-    static final int MIN_PASSWORD_LENGTH = 10;
+    static final int MIN_PASSWORD_LENGTH = 6;
 
     /** BCrypt yalnızca ilk 72 baytı kullanır ve daha uzununu reddeder. */
     static final int MAX_PASSWORD_BYTES = 72;

@@ -27,6 +27,19 @@ export function optimisticState(device: Device, cmd: DeviceCommand): Device {
       if (cmd.action === 'LOCK') return { ...device, state: { locked: true } }
       if (cmd.action === 'UNLOCK') return { ...device, state: { locked: false } }
       return device
+    case 'OVEN':
+      if (cmd.action === 'SET_POWER') return { ...device, state: { ...device.state, on: Boolean(v) } }
+      if (cmd.action === 'SET_TARGET_TEMP')
+        return { ...device, state: { ...device.state, targetTemp: Number(v) } }
+      return device
+    case 'FAN':
+      if (cmd.action === 'SET_POWER') return { ...device, state: { ...device.state, on: Boolean(v) } }
+      if (cmd.action === 'SET_SPEED') return { ...device, state: { ...device.state, speed: Number(v) } }
+      return device
+    // Makine ve süpürgenin süresi/rotası sunucuda hesaplanır: yanıt gelene kadar durum aynı kalır.
+    case 'WASHER':
+    case 'VACUUM':
+      return device
   }
 }
 

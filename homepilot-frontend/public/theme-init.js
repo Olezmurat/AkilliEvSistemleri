@@ -9,7 +9,7 @@
     root.classList.toggle('dark', dark)
     root.style.colorScheme = dark ? 'dark' : 'light'
     var meta = document.querySelector('meta[name="theme-color"]')
-    if (meta) meta.setAttribute('content', dark ? '#0f0f10' : '#fafafa')
+    if (meta) meta.setAttribute('content', dark ? '#0d1122' : '#eef1f9')
   } catch {
     // localStorage kapalıysa açık tema kalır
   }

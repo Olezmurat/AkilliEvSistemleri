@@ -5,7 +5,6 @@ import type { User } from '../api/types'
 import { Header } from '../components/Header'
 import { useMe } from '../features/auth/useMe'
 import { SimulationSettings } from '../features/settings/SimulationSettings'
-import { StartDemoButton } from '../features/demo/StartDemoButton'
 import { UserForm } from '../features/settings/UserForm'
 import { UserList } from '../features/settings/UserList'
 import { useUsers } from '../features/settings/useUsers'
@@ -20,9 +19,9 @@ export default function SettingsPage() {
   if (me && me.role !== 'OWNER') return <Navigate to="/" replace />
 
   return (
-    <div className="min-h-svh bg-neutral-50">
+    <div className="min-h-svh app-bg">
       <Header />
-      <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:px-8">
+      <main className="page-enter mx-auto max-w-7xl space-y-10 px-4 py-8 sm:px-8">
         <h1 className="text-2xl font-medium text-neutral-900">Ayarlar</h1>
 
         <section aria-labelledby="sim-title" className="space-y-2">
@@ -31,7 +30,6 @@ export default function SettingsPage() {
           </h2>
           <div className="rounded-xl border border-neutral-900/8 bg-white px-6">
             <SimulationSettings />
-            <StartDemoButton />
           </div>
         </section>
 

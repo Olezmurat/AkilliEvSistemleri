@@ -11,6 +11,8 @@
   --color-lamp-soft: #fef3c7;
   --color-lamp-ink: #b45309;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Hareket dilinin imza eğrisi (Corporate): düğme, sekme, kart ve sayfa geçişlerinin hepsi bunu kullanır */
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
 }
 
 :root {
@@ -25,30 +27,120 @@ body {
 }
 
 /*
- * Karanlık tema: aynı grafit yön, ters çevrilmiş. Arayüz Tailwind renk değişkenlerini kullandığı
- * için gri ölçek, beyaz yüzey ve uyarı kırmızısı burada tek yerden yeniden tanımlanır; açık temanın
- * değerlerine dokunulmaz. Amber lamba iki temada aynıdır; yazı olarak kullanılan lamp-ink koyu
- * yüzeyde okunsun diye açılır.
+ * Renkler: saf beyaz ya da saf siyah yok. Gri ölçek lamba amberini tamamlayan mavi-mor tonlu bir
+ * arduvaz griye çevrilir; arayüz Tailwind renk değişkenlerini kullandığı için ölçek, kart yüzeyi
+ * (white) ve uyarı kırmızısı burada tek yerden tanımlanır. Karanlık tema aynı ölçeğin tersi:
+ * gece laciverti zemin, çivit tonlu kartlar, kırık beyaz yazı. Amber lamba iki temada aynıdır;
+ * yazı olarak kullanılan lamp-ink koyu yüzeyde okunsun diye açılır.
+ * Zemin düz renk değil, evin ışığı: .app-bg açık temada pencereden gün ışığı (gök mavisi, lavanta,
+ * lambanın amberi), koyu temada gece evi (çivit gök, köşede yanan lambanın soluk amber hâlesi) çizer.
  */
+:root {
+  --color-white: #fafbfe;
+  --color-neutral-50: #f2f4f9;
+  --color-neutral-100: #e7eaf2;
+  --color-neutral-200: #d6dbe7;
+  --color-neutral-300: #b9c0d3;
+  --color-neutral-400: #8c95ad;
+  --color-neutral-500: #626b8a;
+  --color-neutral-600: #4f5775;
+  --color-neutral-700: #3d4460;
+  --color-neutral-800: #2a3049;
+  --color-neutral-900: #1b2036;
+  --color-neutral-950: #11152a;
+  /* Gölgeler siyah değil, paletin çivit tonundan */
+  --shadow-raise: 0 1px 2px rgb(27 32 54 / 0.1), 0 0 0 1px rgb(27 32 54 / 0.04);
+  --shadow-card: 0 1px 2px rgb(27 32 54 / 0.05);
+  --shadow-lift: 0 16px 32px -18px rgb(43 49 110 / 0.45), 0 2px 6px -2px rgb(27 32 54 / 0.08);
+  --app-gradient:
+    radial-gradient(60rem 40rem at 0% 0%, rgb(167 180 245 / 0.35), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, rgb(214 186 244 / 0.28), transparent 60%),
+    radial-gradient(56rem 40rem at 100% 100%, rgb(253 210 170 / 0.3), transparent 60%),
+    linear-gradient(160deg, #eef1f9 0%, #f3f0f8 50%, #f7f1ea 100%);
+}
+
 .dark {
   color-scheme: dark;
-  --color-white: #18181a;
-  --color-neutral-50: #0f0f10;
-  --color-neutral-100: #232326;
-  --color-neutral-200: #2e2e32;
-  --color-neutral-300: #424247;
-  --color-neutral-400: #6e6e74;
-  --color-neutral-500: #a1a1a7;
-  --color-neutral-600: #b6b6bb;
-  --color-neutral-700: #cdcdd1;
-  --color-neutral-800: #dfdfe2;
-  --color-neutral-900: #ededef;
-  --color-neutral-950: #f7f7f8;
-  --color-red-50: #2a1414;
-  --color-red-200: #5f2424;
-  --color-red-700: #f39b9b;
-  --color-red-800: #f8b8b8;
+  --color-white: #1a1f35;
+  --color-neutral-50: #0f1325;
+  --color-neutral-100: #232945;
+  --color-neutral-200: #2d3455;
+  --color-neutral-300: #40486c;
+  --color-neutral-400: #636c8f;
+  --color-neutral-500: #959db9;
+  --color-neutral-600: #adb4cb;
+  --color-neutral-700: #c5cadd;
+  --color-neutral-800: #d9ddeb;
+  --color-neutral-900: #e8ebf5;
+  --color-neutral-950: #f3f5fb;
+  --shadow-raise: 0 1px 2px rgb(3 5 18 / 0.5), 0 0 0 1px rgb(200 210 255 / 0.06);
+  --shadow-card: 0 1px 2px rgb(3 5 18 / 0.4);
+  --shadow-lift: 0 18px 36px -18px rgb(3 5 18 / 0.85), 0 0 0 1px rgb(150 160 230 / 0.1);
+  --color-red-50: #2c1520;
+  --color-red-200: #62263a;
+  --color-red-700: #f59fae;
+  --color-red-800: #f9bcc7;
   --color-lamp-ink: #fbbf24;
+  --app-gradient:
+    radial-gradient(60rem 40rem at 0% 0%, rgb(76 82 190 / 0.32), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 10%, rgb(124 72 170 / 0.22), transparent 60%),
+    radial-gradient(48rem 34rem at 95% 100%, rgb(245 158 11 / 0.13), transparent 62%),
+    linear-gradient(160deg, #0d1122 0%, #121733 55%, #17162a 100%);
+}
+
+/* Sayfa zemini: renk geçişli, kaydırınca yerinde kalır */
+.app-bg {
+  background-color: var(--color-neutral-50);
+  background-image: var(--app-gradient);
+  background-attachment: fixed;
+}
+
+/*
+ * Hareket dili (Corporate kişilik, imza eğrisi --ease-ui; süreler 160 / 250 / 450 ms):
+ * - düğmeler basınca %3 çöker, bırakınca yerine oturur (renk ve gölge aynı eğriyle geçer);
+ * - cihaz kartı üstüne gelince kalkar ve çivit gölgesi derinleşir; açık cihazın kartı amber ışıkla çevrilir;
+ * - sayfa açılırken içerik kısa bir yükselişle gelir.
+ * Düğme kuralı katmansızdır: Tailwind'in tek tek verdiği geçiş özelliklerini ezip hepsini aynı dile çeker.
+ */
+button:not(:disabled) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-ui);
+}
+button:not(:disabled):active {
+  scale: 0.97;
+}
+
+.device-card {
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 250ms var(--ease-ui);
+}
+.device-card:hover {
+  box-shadow: var(--shadow-lift);
+}
+.device-card[data-lit] {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-lamp) 45%, transparent),
+    0 14px 30px -16px color-mix(in oklab, var(--color-lamp) 60%, transparent);
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+.page-enter {
+  animation: page-in 450ms var(--ease-ui) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active {
+    scale: none;
+  }
+  .page-enter {
+    animation: none;
+  }
 }
 
 /* İmza: "ışık yanıyor" noktası. Yalnızca çalışan cihazlarda ve canlı simülasyon saatinde. */
@@ -126,4 +218,90 @@ svg.lucide {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+/*
+ * Giriş ekranının ev çizimi (HouseIllustration): arka planı yok, renkleri temaya uyar.
+ * Açık tema gün ışığı, koyu tema gece (pencereler ve lambalar daha parlak).
+ */
+.house-art {
+  --art-shadow: rgb(30 27 75 / 0.1);
+  --art-grass: #b9d7a0;
+  --art-path: #e7e1d6;
+  --art-drive: #d4d4d8;
+  --art-wall-front: #f5efe4;
+  --art-wall-side: #e2d8c7;
+  --art-plinth: #a8a29e;
+  --art-plinth-side: #8f8984;
+  --art-frame: #fafaf9;
+  --art-window-top: #fde68a;
+  --art-window: #f59e0b;
+  --art-door: #7c5a3c;
+  --art-roof: #b4533a;
+  --art-roof-line: rgb(80 20 10 / 0.25);
+  --art-gable: #f0e8da;
+  --art-ridge: #7f3524;
+  --art-fascia: #fafaf9;
+  --art-panel: #1e3a8a;
+  --art-panel-edge: #cbd5e1;
+  --art-panel-shine: rgb(255 255 255 / 0.25);
+  --art-post: #3f3f46;
+  --art-car: #e4e4e7;
+  --art-car-side: #d4d4d8;
+  --art-car-top: #f4f4f5;
+  --art-glass: #64748b;
+  --art-trunk: #7c5a3c;
+  --art-tree: #4d8b52;
+  --art-tree-dark: #3c7342;
+  --art-tree-light: #6aa86d;
+}
+.dark .house-art {
+  --art-shadow: rgb(0 0 0 / 0.35);
+  --art-grass: #1f3b2a;
+  --art-path: #4a4a52;
+  --art-drive: #34343a;
+  --art-wall-front: #8b8478;
+  --art-wall-side: #6f695f;
+  --art-plinth: #4b4743;
+  --art-plinth-side: #3e3a37;
+  --art-frame: #c9c2b5;
+  --art-window-top: #fef3c7;
+  --art-window: #fbbf24;
+  --art-door: #4a3524;
+  --art-roof: #6e2d20;
+  --art-roof-line: rgb(0 0 0 / 0.3);
+  --art-gable: #7a7468;
+  --art-ridge: #451a12;
+  --art-fascia: #a8a196;
+  --art-panel: #0f1d4a;
+  --art-panel-edge: #64748b;
+  --art-panel-shine: rgb(255 255 255 / 0.12);
+  --art-post: #18181b;
+  --art-car: #52525b;
+  --art-car-side: #3f3f46;
+  --art-car-top: #71717a;
+  --art-glass: #1e293b;
+  --art-trunk: #3b2a1c;
+  --art-tree: #24452c;
+  --art-tree-dark: #1b3622;
+  --art-tree-light: #2f5a38;
+}
+
+/* Giriş ekranındaki panel kartları yavaşça süzülür (hareket azaltılmışsa durur) */
+@keyframes float-y {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -6px;
+  }
+}
+.float-y {
+  animation: float-y 6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .float-y {
+    animation: none;
+  }
 }

@@ -144,10 +144,10 @@ class UserApiTest extends ApiTest {
                         post("/api/v1/users"),
                         owner,
                         """
-                        {"username":"kisa","displayName":"X","password":"123456789","role":"MEMBER"}\
+                        {"username":"kisa","displayName":"X","password":"12345","role":"MEMBER"}\
                         """)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Şifre en az 10 karakter olmalı"));
+                .andExpect(jsonPath("$.detail").value("Şifre en az 6 karakter olmalı"));
         send(
                         post("/api/v1/users"),
                         owner,
@@ -160,7 +160,7 @@ class UserApiTest extends ApiTest {
                                 .value("Görünen ad 1 ile 100 karakter arasında olmalı"));
         send(put("/api/v1/users/" + adminId()), owner, update("Ev Sahibi", "OWNER", true, "kisa"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Şifre en az 10 karakter olmalı"));
+                .andExpect(jsonPath("$.detail").value("Şifre en az 6 karakter olmalı"));
     }
 
     @Test
@@ -422,7 +422,7 @@ class UserApiTest extends ApiTest {
                     pool.submit(() ->
                             userService.update(
                                     otherId,
-                                    new UserRequests.Update("X", Role.MEMBER, true, null)));
+                                    new UserRequests.Update("X", Role.MEMBER, true, null, null)));
             Thread.sleep(500);
             assertThat(second.isDone()).as("ikinci düşürme kilidi beklemeli").isFalse();
             release.countDown();

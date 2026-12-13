@@ -12,6 +12,11 @@ public final class EnergyModel {
     static final double LIGHT_MAX_W = 10;
     static final double HVAC_RUNNING_W = 1200;
     static final double HVAC_IDLE_W = 50;
+    static final double OVEN_HEATING_W = 2000;
+    static final double OVEN_HOLDING_W = 600;
+    static final double WASHER_RUNNING_W = 1200;
+    static final double FAN_STEP_W = 15;
+    static final double VACUUM_CHARGING_W = 30;
 
     private EnergyModel() {}
 
@@ -40,6 +45,23 @@ public final class EnergyModel {
                                     ? HVAC_RUNNING_W
                                     : HVAC_IDLE_W;
                         }
+                        case OVEN ->
+                                !s.path("on").asBoolean(false)
+                                        ? 0
+                                        : s.path("currentTemp").asDouble(0)
+                                                        < s.path("targetTemp").asDouble(0) - 2
+                                                ? OVEN_HEATING_W
+                                                : OVEN_HOLDING_W;
+                        case WASHER -> s.path("running").asBoolean(false) ? WASHER_RUNNING_W : 0;
+                        case FAN ->
+                                s.path("on").asBoolean(false)
+                                        ? FAN_STEP_W * s.path("speed").asInt(1)
+                                        : 0;
+                        case VACUUM ->
+                                "DOCKED".equals(s.path("status").asString(""))
+                                                && s.path("battery").asInt(100) < 100
+                                        ? VACUUM_CHARGING_W
+                                        : 0;
                         case CURTAIN, LOCK -> 0;
                     };
         }

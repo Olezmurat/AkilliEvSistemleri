@@ -138,7 +138,7 @@ class EventApiTest extends ApiTest {
     void eventsOfDeletedActorsStillListed() throws Exception {
         long lamp = id("devices", "Salon Lambası");
         long userId = userRepo.insert("gecici", "x", "Geçici Kişi", Role.MEMBER);
-        long ruleId = id("automation_rules", "Kapı açıldı");
+        long ruleId = id("automation_rules", "Gece giriş kapısı açıldı");
         events.insert(lamp, ActorType.USER, userId, "SET_POWER", BooleanNode.TRUE);
         events.insert(lamp, ActorType.AUTOMATION, ruleId, "SET_POWER", BooleanNode.FALSE);
         long sceneId =

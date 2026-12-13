@@ -1,6 +1,7 @@
 package com.homepilot.simulation;
 
 import com.homepilot.device.Device;
+import com.homepilot.device.DeviceCommandService;
 import com.homepilot.device.DeviceType;
 import com.homepilot.event.EventBus;
 import com.homepilot.event.SensorUpdatedEvent;
@@ -13,6 +14,7 @@ import com.homepilot.sensor.SensorReadingRepository;
 import com.homepilot.sensor.SensorRepository;
 import com.homepilot.sensor.SensorType;
 import com.homepilot.simulation.ReadingAggregator.Reading;
+import com.homepilot.simulation.model.ApplianceModel;
 import com.homepilot.simulation.model.EnergyModel;
 import com.homepilot.simulation.model.OccupancyModel;
 import com.homepilot.simulation.model.OutdoorModel;
@@ -20,6 +22,8 @@ import com.homepilot.simulation.model.OutdoorProfile;
 import com.homepilot.simulation.model.Rng;
 import com.homepilot.simulation.model.RoomClimateModel;
 import com.homepilot.simulation.model.RoomClimateModel.ThermostatSetting;
+import com.homepilot.simulation.model.BatteryModel;
+import com.homepilot.simulation.model.SolarModel;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.annotation.PostConstruct;
@@ -66,6 +70,7 @@ public class SimulationTicker {
     private final SensorReadingRepository readings;
     private final RoomRepository rooms;
     private final EventBus bus;
+    private final DeviceCommandService deviceCommands;
     private final long tickMs;
 
     private final ReadingAggregator aggregator = new ReadingAggregator();
@@ -92,6 +97,7 @@ public class SimulationTicker {
             SensorReadingRepository readings,
             RoomRepository rooms,
             EventBus bus,
+            DeviceCommandService deviceCommands,
             @Value("${homepilot.simulation.tick-ms:5000}") long tickMs,
             MeterRegistry meters) {
         this.tickTimer =
@@ -106,6 +112,7 @@ public class SimulationTicker {
         this.readings = readings;
         this.rooms = rooms;
         this.bus = bus;
+        this.deviceCommands = deviceCommands;
         this.tickMs = tickMs;
     }
 
@@ -202,7 +209,7 @@ public class SimulationTicker {
         });
     }
 
-    /** Duraklatılmış olsa bile tam bir adım koşar ve saati {@code dt} ilerletir (sunum modu). */
+    /** Duraklatılmış olsa bile tam bir adım koşar ve saati {@code dt} ilerletir (testler). */
     public void stepOnce(Duration dt) throws Exception {
         onEngine(() -> {
             tickTimer.record(() -> runTickBody(dt));
@@ -210,7 +217,7 @@ public class SimulationTicker {
         });
     }
 
-    /** Sensörün gerçek ve yayınlanan değerini hemen değiştirir (sunum modu). */
+    /** Sensörün gerçek ve yayınlanan değerini hemen değiştirir (testler). */
     public void setSensorValue(long sensorId, double value) throws Exception {
         onEngine(() -> {
             Sensor sensor =
@@ -230,7 +237,7 @@ public class SimulationTicker {
         this.scripted = scripted;
     }
 
-    /** Bir işi motor iş parçacığında çalıştırır ve sonucunu bekler (sunum modu). */
+    /** Bir işi motor iş parçacığında çalıştırır ve sonucunu bekler. */
     public <T> T runOnEngine(Callable<T> task) throws Exception {
         return onEngine(task);
     }
@@ -270,6 +277,17 @@ public class SimulationTicker {
         // 1) Kapı ve pencereler (sıcaklık modeli pencere durumuna bağlı olduğu için önce)
         for (Sensor sensor : of(all, SensorType.CONTACT)) {
             boolean open = trueValues.getOrDefault(sensor.id(), 0.0) >= 0.5;
+            if (isFridge(sensor)) {
+                // Buzdolabı kapısı pencere değildir: saatte ≈3 kez, yaklaşık 1 dakikalığına açılır.
+                boolean doorOpen =
+                        scripted
+                                ? open
+                                : open
+                                        ? rng.nextDouble() >= Math.min(1, dtMinutes)
+                                        : rng.nextDouble() < FRIDGE_OPEN_PER_MIN * dtMinutes;
+                next.put(sensor.id(), doorOpen ? 1.0 : 0.0);
+                continue;
+            }
             Optional<Device> lock = deviceInRoom(devices, sensor.roomId(), DeviceType.LOCK);
             boolean nowOpen;
             if (scripted) {
@@ -293,6 +311,9 @@ public class SimulationTicker {
         // 2) Sıcaklıklar
         Map<Long, Double> roomTemps = new HashMap<>();
         for (Sensor sensor : of(all, SensorType.TEMPERATURE)) {
+            if (isFridge(sensor)) {
+                continue; // buzdolabının içi aşağıda, mutfak sıcaklığından sonra hesaplanır
+            }
             if (sensor.roomId() == null) {
                 next.put(sensor.id(), outdoor);
                 continue;
@@ -311,6 +332,31 @@ public class SimulationTicker {
                             rng);
             next.put(sensor.id(), t);
             roomTemps.put(sensor.roomId(), t);
+        }
+
+        // 2b) Buzdolabının içi: kapısına, çalışıp çalışmadığına ve mutfak sıcaklığına göre
+        for (Sensor sensor : of(all, SensorType.TEMPERATURE)) {
+            if (!isFridge(sensor)) {
+                continue;
+            }
+            boolean doorOpen =
+                    all.stream()
+                            .filter(o -> o.type() == SensorType.CONTACT && isFridge(o))
+                            .anyMatch(o -> next.getOrDefault(o.id(), 0.0) >= 0.5);
+            boolean powered =
+                    devices.stream()
+                            .anyMatch(d ->
+                                    d.type() == DeviceType.PLUG
+                                            && d.name().startsWith(FRIDGE)
+                                            && d.state().path("on").asBoolean(false));
+            next.put(
+                    sensor.id(),
+                    ApplianceModel.fridgeTemp(
+                            trueValues.getOrDefault(sensor.id(), sensor.value()),
+                            doorOpen,
+                            powered,
+                            roomTemps.getOrDefault(sensor.roomId(), 21.0),
+                            dtMinutes));
         }
 
         // 3) Nem, hareket, enerji
@@ -332,8 +378,48 @@ public class SimulationTicker {
                                         ? trueValues.getOrDefault(sensor.id(), 0.0)
                                         : OccupancyModel.motion(local.getHour(), rng) ? 1.0 : 0.0);
                 case ENERGY -> next.put(sensor.id(), EnergyModel.totalWatts(devices, roomTemps));
-                default -> {}
+                case SOLAR -> next.put(sensor.id(), SolarModel.watts(local, rng));
+                // duman, gaz, su kaçağı: yalnızca senaryo (setSensorValue) değiştirir
+                default ->
+                        next.putIfAbsent(
+                                sensor.id(), trueValues.getOrDefault(sensor.id(), sensor.value()));
             }
+        }
+
+        // 3c) Ev bataryası: güneşin fazlasını depolar, eksiğini (rezerve kadar) karşılar.
+        // Doluluk sensörün son değerinden sürer, sunucu yeniden açılınca sıfırlanmaz.
+        double solarW =
+                of(all, SensorType.SOLAR).stream().mapToDouble(x -> next.getOrDefault(x.id(), 0.0)).sum();
+        double loadW =
+                of(all, SensorType.ENERGY).stream().mapToDouble(x -> next.getOrDefault(x.id(), 0.0)).sum();
+        for (Sensor sensor : of(all, SensorType.BATTERY)) {
+            double soc = trueValues.getOrDefault(sensor.id(), sensor.value());
+            next.put(sensor.id(), BatteryModel.step(soc, solarW, loadW, dtMinutes / 60.0));
+        }
+
+        // 3b) Kendi kendine ilerleyen cihazlar: fırın, makineler, robot süpürge
+        // Süpürge yalnızca evin içini, bahçedeki çim biçme makinesi yalnızca bahçeyi gezer.
+        List<RoomRepository.Room> ordered = rooms.findAllOrdered();
+        Set<Long> gardenIds =
+                ordered.stream()
+                        .filter(r -> r.name().equals(GARDEN))
+                        .map(RoomRepository.Room::id)
+                        .collect(Collectors.toSet());
+        List<Long> indoorRoute =
+                ordered.stream().map(RoomRepository.Room::id).filter(id -> !gardenIds.contains(id)).toList();
+        for (Device device : devices) {
+            if (device.type() != DeviceType.OVEN
+                    && device.type() != DeviceType.WASHER
+                    && device.type() != DeviceType.VACUUM) {
+                continue;
+            }
+            double roomTemp = roomTemps.getOrDefault(device.roomId(), 21.0);
+            List<Long> route =
+                    gardenIds.contains(device.roomId()) ? List.of(device.roomId()) : indoorRoute;
+            ApplianceModel.advance(device, dtMinutes, roomTemp, route)
+                    .ifPresent(state ->
+                            deviceCommands.applySimulationState(
+                                    device.id(), state, eventFor(device, state)));
         }
 
         // 4) Eşiği aşan değişiklikleri kaydet ve yayınla; tüm değerleri dakikalık özete ekle
@@ -393,6 +479,37 @@ public class SimulationTicker {
         return times;
     }
 
+    static final String FRIDGE = "Buzdolabı";
+
+    /** Açık hava: süpürge buraya girmez, çim biçme makinesi yalnızca burayı gezer */
+    static final String GARDEN = "Bahçe";
+
+    /** Buzdolabı kapısının bir dakikada açılma olasılığı (saatte ≈3 kez) */
+    static final double FRIDGE_OPEN_PER_MIN = 0.05;
+
+    /** Buzdolabına ait sensörler oda sıcaklığı ya da pencere sayılmaz */
+    static boolean isFridge(Sensor sensor) {
+        return sensor.name().startsWith(FRIDGE);
+    }
+
+    /**
+     * Simülasyonun olay kaydına yazdığı anlamlı değişiklikler: makine bitti, süpürge durum
+     * değiştirdi. Fırının her adımdaki sıcaklık değişimi kaydedilmez.
+     */
+    private static String eventFor(Device device, tools.jackson.databind.JsonNode next) {
+        return switch (device.type()) {
+            case WASHER -> ApplianceModel.finished(device.state(), next) ? "FINISHED" : null;
+            case VACUUM ->
+                    device.state()
+                                    .path("status")
+                                    .asString("")
+                                    .equals(next.path("status").asString(""))
+                            ? null
+                            : next.path("status").asString();
+            default -> null;
+        };
+    }
+
     private static List<Sensor> of(List<Sensor> all, SensorType type) {
         return all.stream().filter(s -> s.type() == type).toList();
     }
@@ -406,8 +523,8 @@ public class SimulationTicker {
 
     static double round(SensorType type, double v) {
         return switch (type) {
-            case TEMPERATURE, HUMIDITY -> Math.round(v * 10) / 10.0;
-            case ENERGY, MOTION, CONTACT -> Math.round(v);
+            case TEMPERATURE, HUMIDITY, BATTERY -> Math.round(v * 10) / 10.0;
+            case ENERGY, SOLAR, MOTION, CONTACT, SMOKE, GAS, WATER_LEAK -> Math.round(v);
         };
     }
 

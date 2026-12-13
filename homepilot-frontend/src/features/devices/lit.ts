@@ -9,7 +9,13 @@ export function isLit(device: Device, roomTemp?: number): boolean {
   switch (device.type) {
     case 'LIGHT':
     case 'PLUG':
+    case 'OVEN':
+    case 'FAN':
       return device.state.on
+    case 'WASHER':
+      return device.state.running
+    case 'VACUUM':
+      return device.state.status !== 'DOCKED'
     case 'THERMOSTAT': {
       const { mode, targetTemp } = device.state
       if (roomTemp === undefined) return mode !== 'OFF'

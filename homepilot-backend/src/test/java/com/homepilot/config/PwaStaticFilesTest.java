@@ -62,4 +62,23 @@ class PwaStaticFilesTest extends ApiTest {
                                         "Content-Security-Policy",
                                         containsString("default-src 'self'")));
     }
+
+    @Test
+    void cspAllowsBlobForGlbTexturesButNotWasm() throws Exception {
+        // 3D evin GLB modelleri gömülü dokularını blob: adresinden okur; WebAssembly'ye izin yok.
+        mvc.perform(get("/sw.js"))
+                .andExpect(
+                        header().string(
+                                        "Content-Security-Policy",
+                                        containsString("connect-src 'self' blob:")))
+                .andExpect(
+                        header().string(
+                                        "Content-Security-Policy",
+                                        containsString("img-src 'self' data: blob:")))
+                .andExpect(
+                        header().string(
+                                        "Content-Security-Policy",
+                                        org.hamcrest.Matchers.not(
+                                                containsString("wasm-unsafe-eval"))));
+    }
 }

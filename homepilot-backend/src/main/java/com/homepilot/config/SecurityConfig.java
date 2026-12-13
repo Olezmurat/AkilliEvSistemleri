@@ -84,8 +84,11 @@ public class SecurityConfig {
                 .headers(h ->
                         h.contentSecurityPolicy(csp ->
                                         csp.policyDirectives(
-                                                "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
-                                                        + "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
+                                                // blob: 3D evin GLB modelleri için: GLTFLoader
+                                                // modelin
+                                                // içindeki dokuları blob: adresinden okur.
+                                                "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+                                                        + "connect-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
                                 .referrerPolicy(r ->
                                         r.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)));
         return http.build();

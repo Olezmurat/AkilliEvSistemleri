@@ -5,5 +5,9 @@ public enum DeviceType {
     THERMOSTAT,
     CURTAIN,
     PLUG,
-    LOCK
+    LOCK,
+    OVEN,
+    WASHER,
+    FAN,
+    VACUUM
 }

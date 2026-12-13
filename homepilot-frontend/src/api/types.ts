@@ -1,13 +1,17 @@
-export type Role = 'OWNER' | 'MEMBER'
+/** CHILD: yalnızca kendi odasındaki cihazları kullanır */
+export type Role = 'OWNER' | 'MEMBER' | 'CHILD'
 
 export interface Me {
   id: number
   username: string
   displayName: string
   role: Role
+  /** Yalnızca çocuk hesabında: kullanabileceği oda */
+  roomId?: number | null
 }
 
-export type DeviceType = 'LIGHT' | 'THERMOSTAT' | 'CURTAIN' | 'PLUG' | 'LOCK'
+export type DeviceType =
+  'LIGHT' | 'THERMOSTAT' | 'CURTAIN' | 'PLUG' | 'LOCK' | 'OVEN' | 'WASHER' | 'FAN' | 'VACUUM'
 export type ThermostatMode = 'OFF' | 'HEAT' | 'COOL' | 'AUTO'
 
 export interface LightState {
@@ -29,6 +33,29 @@ export interface PlugState {
 export interface LockState {
   locked: boolean
 }
+export interface OvenState {
+  on: boolean
+  targetTemp: number
+  currentTemp: number
+}
+export type WasherProgram = 'ECO' | 'NORMAL' | 'HIZLI' | 'YOGUN'
+export interface WasherState {
+  running: boolean
+  program: WasherProgram
+  remainingMin: number
+}
+export interface FanState {
+  on: boolean
+  speed: number
+}
+export type VacuumStatus = 'DOCKED' | 'CLEANING' | 'RETURNING'
+export interface VacuumState {
+  status: VacuumStatus
+  battery: number
+  /** temizlediği oda; istasyondayken null */
+  roomId: number | null
+  roomMin: number
+}
 
 interface DeviceBase {
   id: number
@@ -44,8 +71,13 @@ export type Device =
   | (DeviceBase & { type: 'CURTAIN'; state: CurtainState })
   | (DeviceBase & { type: 'PLUG'; state: PlugState })
   | (DeviceBase & { type: 'LOCK'; state: LockState })
+  | (DeviceBase & { type: 'OVEN'; state: OvenState })
+  | (DeviceBase & { type: 'WASHER'; state: WasherState })
+  | (DeviceBase & { type: 'FAN'; state: FanState })
+  | (DeviceBase & { type: 'VACUUM'; state: VacuumState })
 
-export type SensorType = 'TEMPERATURE' | 'HUMIDITY' | 'MOTION' | 'CONTACT' | 'ENERGY'
+export type SensorType =
+  'TEMPERATURE' | 'HUMIDITY' | 'MOTION' | 'CONTACT' | 'ENERGY' | 'SMOKE' | 'GAS' | 'WATER_LEAK' | 'SOLAR' | 'BATTERY'
 
 export interface Sensor {
   id: number
@@ -76,6 +108,7 @@ export interface User {
   role: Role
   enabled: boolean
   createdAt: string
+  roomId: number | null
 }
 
 export interface UserCreate {
@@ -83,6 +116,7 @@ export interface UserCreate {
   displayName: string
   password: string
   role: Role
+  roomId?: number | null
 }
 
 /** password null: değişmez */
@@ -91,6 +125,7 @@ export interface UserUpdate {
   role: Role
   enabled: boolean
   password: string | null
+  roomId?: number | null
 }
 
 export interface Room {
@@ -133,7 +168,17 @@ export interface AutomationFired {
 }
 
 export type CommandAction =
-  'SET_POWER' | 'SET_BRIGHTNESS' | 'SET_MODE' | 'SET_TARGET_TEMP' | 'SET_POSITION' | 'LOCK' | 'UNLOCK'
+  | 'SET_POWER'
+  | 'SET_BRIGHTNESS'
+  | 'SET_MODE'
+  | 'SET_TARGET_TEMP'
+  | 'SET_POSITION'
+  | 'LOCK'
+  | 'UNLOCK'
+  | 'SET_SPEED'
+  | 'START'
+  | 'STOP'
+  | 'DOCK'
 
 export interface DeviceCommand {
   deviceId: number
@@ -208,17 +253,4 @@ export interface PushSubscriptionInfo {
   level: PushLevel
 }
 
-/** Sunum modunun bir adımı (yalnızca sunum profilinde). */
-export interface DemoStep {
-  title: string
-  hint: string
-  say: string
-}
 
-/** Sunum durumu: step hazırlıktan sonra 0, ardından uygulanan son adım (1–7). */
-export interface DemoState {
-  active: boolean
-  step: number
-  running: boolean
-  steps: DemoStep[]
-}

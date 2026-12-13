@@ -19,6 +19,7 @@ export function SceneBar() {
             key={scene.id}
             type="button"
             disabled={running}
+            aria-busy={running}
             onClick={() =>
               run.mutate(scene, {
                 onSuccess: (r) =>
@@ -28,8 +29,10 @@ export function SceneBar() {
                 onError: (e) => toast({ message: e.message, level: 'WARNING' }),
               })
             }
-            className={quietButton}
+            className={`${quietButton} inline-flex items-center gap-2`}
           >
+            {/* sunucu cihazları tek tek uygularken durum ışığı yanar */}
+            {running && <span className="lamp-dot" aria-hidden />}
             {scene.name}
           </button>
         )

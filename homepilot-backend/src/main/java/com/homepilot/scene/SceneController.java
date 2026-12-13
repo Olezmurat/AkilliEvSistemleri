@@ -65,8 +65,9 @@ public class SceneController {
         }
     }
 
-    /** Tüm girişli kullanıcılar sahne çalıştırabilir. */
+    /** Ev sahibi ve üyeler sahne çalıştırabilir; çocuk hesabı evin tamamını değiştiremez. */
     @PostMapping("/{id}/run")
+    @PreAuthorize("hasAnyRole('OWNER', 'MEMBER')")
     public SceneRunResult run(@PathVariable long id) {
         return runner.run(id);
     }

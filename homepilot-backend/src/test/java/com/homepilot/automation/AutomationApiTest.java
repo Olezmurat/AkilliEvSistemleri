@@ -60,14 +60,18 @@ class AutomationApiTest extends ApiTest {
     void listsSeededRulesDisabled() throws Exception {
         mvc.perform(get("/api/v1/automations").session(loginAsMember()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$.length()").value(12))
                 .andExpect(jsonPath("$[0].name").value("Salon çok sıcak"))
                 .andExpect(jsonPath("$[0].enabled").value(false))
                 .andExpect(jsonPath("$[0].trigger.type").value("SENSOR_THRESHOLD"))
                 .andExpect(jsonPath("$[0].cooldownSeconds").value(600))
                 .andExpect(jsonPath("$[0].lastFiredAt").value(nullValue()))
-                .andExpect(jsonPath("$[2].name").value("Kapı açıldı"))
-                .andExpect(jsonPath("$[2].actions[0].level").value("WARNING"));
+                .andExpect(jsonPath("$[2].name").value("Gece giriş kapısı açıldı"))
+                .andExpect(jsonPath("$[2].actions[0].level").value("WARNING"))
+                // V12 alarm kuralları güvenlik gereği açık gelir
+                .andExpect(jsonPath("$[3].name").value("Gaz kaçağı"))
+                .andExpect(jsonPath("$[3].enabled").value(true))
+                .andExpect(jsonPath("$[3].actions[1].action").value("SET_POWER"));
     }
 
     @Test
@@ -101,7 +105,7 @@ class AutomationApiTest extends ApiTest {
         mvc.perform(delete("/api/v1/automations/" + ruleId).session(s).with(csrf()))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/automations").session(s))
-                .andExpect(jsonPath("$.length()").value(3));
+                .andExpect(jsonPath("$.length()").value(12));
     }
 
     static void assertThatName(JsonNode all, long id, String name) {
@@ -121,7 +125,7 @@ class AutomationApiTest extends ApiTest {
         send(post("/api/v1/automations"), s, validRule("x"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.detail").value("Bu işlem için yetkiniz yok"));
-        long seeded = id("automation_rules", "Kapı açıldı");
+        long seeded = id("automation_rules", "Gece giriş kapısı açıldı");
         send(patch("/api/v1/automations/" + seeded + "/enabled"), s, "{\"enabled\":true}")
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/v1/automations/" + seeded).session(s).with(csrf()))

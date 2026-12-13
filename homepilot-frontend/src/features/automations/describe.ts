@@ -1,5 +1,6 @@
 import type { Condition, Device, Rule, RuleAction, Scene, Sensor, Trigger } from '../../api/types'
 import { DAYS, findState, MODE_LABELS } from './vocabulary'
+import { PROGRAM_LABELS } from '../devices/appliances'
 
 export interface DescribeContext {
   sensors: Sensor[]
@@ -74,6 +75,25 @@ export function describeCommand(action: string, value: unknown): string {
       return 'Kilitle'
     case 'UNLOCK':
       return 'Kilidi aç'
+    case 'SET_SPEED':
+      return `Hız ${String(value)}`
+    case 'START': {
+      const program = PROGRAM_LABELS[value as keyof typeof PROGRAM_LABELS]
+      return program ? `Başlat: ${program}` : 'Başlat'
+    }
+    case 'STOP':
+      return 'Durdur'
+    case 'DOCK':
+      return 'İstasyona dön'
+    // Simülasyonun olay kaydına yazdıkları
+    case 'FINISHED':
+      return 'Program bitti'
+    case 'CLEANING':
+      return 'Temizliğe başladı'
+    case 'RETURNING':
+      return 'İstasyona dönüyor'
+    case 'DOCKED':
+      return 'İstasyona döndü'
     default:
       return action
   }
