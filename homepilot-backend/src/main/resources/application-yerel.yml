@@ -1,28 +1,32 @@
-# Yerel kullanım (bu bilgisayarda): ayrı veritabanı ve sabit üç hesap. Üretimde kullanılmaz.
+# Yerel kullanım (bu bilgisayarda): ayrı veritabanı ve sabit aile hesapları. Üretimde kullanılmaz.
 spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/homepilot_yerel}
 homepilot:
   admin:
-    username: ${HOMEPILOT_ADMIN_USERNAME:evsahibi}
-    password: ${HOMEPILOT_ADMIN_PASSWORD:evsahibi123}
+    username: ${HOMEPILOT_ADMIN_USERNAME:anne}
+    password: ${HOMEPILOT_ADMIN_PASSWORD:anne123}
   # Evdeki hesapların tamamı: açılışta eklenir/düzeltilir, listede olmayanlar silinir.
   local-accounts:
     accounts:
-      - username: evsahibi
-        password: evsahibi123
-        display-name: Ev Sahibi
+      - username: anne
+        password: anne123
+        display-name: Ayşe (Anne)
         role: OWNER
-      - username: cocuk
-        password: cocuk123
-        display-name: Çocuk
+      - username: baba
+        password: baba123
+        display-name: Mehmet (Baba)
+        role: OWNER
+      - username: ece
+        password: ece123
+        display-name: Ece
         role: CHILD
         room: Çocuk Odası
-      - username: uye
-        password: uye123
-        display-name: Üye
+      - username: dede
+        password: dede123
+        display-name: Hasan Dede
         role: MEMBER
+  # Bildirim anahtarları repoda değil: ilk açılışta üretilip bu bilgisayarda saklanır
   push:
-    public-key: ${HOMEPILOT_VAPID_PUBLIC_KEY:BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw}
-    private-key: ${HOMEPILOT_VAPID_PRIVATE_KEY:2OvHAvtYl_kvylten_oQ10QTM22zMC0BNOg4iDZq1Iw}
+    local-key-file: ${user.home}/.homepilot/vapid-yerel.properties
     subject: ${HOMEPILOT_VAPID_SUBJECT:mailto:dev@homepilot.local}

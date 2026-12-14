@@ -10,6 +10,7 @@ import { useTheme } from '../theme/useTheme'
 import { daylightAt } from './daylight'
 import { heatColor, type ViewMode } from './insights'
 import { quickAction } from './quickAction'
+import { lowerQuality, QUALITY_OPTIONS, readQuality, saveQuality, type Quality } from './quality'
 import ShinyText from '@/components/ShinyText'
 
 // three.js büyük: yalnızca 3D görünüm açılınca indirilir.
@@ -134,6 +135,11 @@ function readOpen() {
 export function HouseView({ rooms }: { rooms: Room[] }) {
   const [open, setOpen] = useState(readOpen)
   const [mode, setMode] = useState<ViewMode>('normal')
+  const [quality, setQuality] = useState<Quality>(readQuality)
+  const chooseQuality = (q: Quality) => {
+    setQuality(q)
+    saveQuality(q)
+  }
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const selected = rooms.find((r) => r.id === selectedId)
   const { resolved } = useTheme()
@@ -177,6 +183,12 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
               Sürükle: döndür · Eve tıkla ya da +: içini aç · Odaya tıkla: içeri gir · Cihaza tıkla: aç/kapat
             </p>
             <Segmented label="Görünüm" options={MODES} value={mode} onChange={setMode} />
+            <Segmented
+              label="3D kalitesi"
+              options={QUALITY_OPTIONS}
+              value={quality}
+              onChange={chooseQuality}
+            />
           </>
         )}
         <button
@@ -216,6 +228,9 @@ export function HouseView({ rooms }: { rooms: Room[] }) {
               onSelectRoom={setSelectedId}
               reducedMotion={reducedMotion}
               onDeviceClick={onDeviceClick}
+              quality={quality}
+              // otomatik düşüş kaydedilmez: bir sonraki açılış yine seçili kademeden başlar
+              onDecline={() => setQuality(lowerQuality)}
             />
           </Suspense>
           {mode === 'heat' && <HeatLegend />}

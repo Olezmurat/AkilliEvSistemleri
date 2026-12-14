@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.ResultActions;
 class PushApiTest extends ApiTest {
 
     static final String TEST_PUBLIC_KEY =
-            "BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw";
+            "BNZB91MSzQi2TV0DoRBzpHTryIvc-7JJ7cqAMQiGMSfwwOJQHxt9CeNc3UZKcurujkXAv-dxfLmsK9-Gu89A390";
     static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc";
 
     @Autowired JdbcClient jdbc;

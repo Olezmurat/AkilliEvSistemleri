@@ -41,8 +41,8 @@ import tools.jackson.databind.json.JsonMapper;
 class WebPushSenderTest {
 
     static final String VAPID_PUBLIC =
-            "BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw";
-    static final String VAPID_PRIVATE = "2OvHAvtYl_kvylten_oQ10QTM22zMC0BNOg4iDZq1Iw";
+            "BNZB91MSzQi2TV0DoRBzpHTryIvc-7JJ7cqAMQiGMSfwwOJQHxt9CeNc3UZKcurujkXAv-dxfLmsK9-Gu89A390";
+    static final String VAPID_PRIVATE = "Qn7Z2LUPfDYFPzNJtRh9T9FurtUrRF4D09JFLIJNhnQ";
     static final String SUBJECT = "mailto:dev@homepilot.local";
 
     static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
@@ -95,7 +95,7 @@ class WebPushSenderTest {
         browser = g.generateKeyPair();
         auth = new byte[16];
         new SecureRandom().nextBytes(auth);
-        sender = new WebPushSender(new PushProperties(VAPID_PUBLIC, VAPID_PRIVATE, SUBJECT));
+        sender = new WebPushSender(new PushProperties(VAPID_PUBLIC, VAPID_PRIVATE, SUBJECT, null));
     }
 
     @AfterEach
@@ -127,7 +127,7 @@ class WebPushSenderTest {
     void stalledPushServiceFailsAfterTimeout() {
         WebPushSender fast =
                 new WebPushSender(
-                        new PushProperties(VAPID_PUBLIC, VAPID_PRIVATE, SUBJECT),
+                        new PushProperties(VAPID_PUBLIC, VAPID_PRIVATE, SUBJECT, null),
                         java.time.Duration.ofMillis(500));
         long start = System.nanoTime();
         PushSender.Result r =

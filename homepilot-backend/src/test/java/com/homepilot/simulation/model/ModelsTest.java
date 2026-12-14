@@ -61,9 +61,18 @@ class ModelsTest {
     }
 
     @Test
-    void roomDriftsTowardOutdoor() {
+    void closedRoomDriftsTowardPassiveEquilibrium() {
+        double eq = RoomClimateModel.passiveEquilibrium(10); // 21 + (10 − 21) × 0,2 = 18,8
+        assertThat(eq).isCloseTo(18.8, within(0.001));
         double t = RoomClimateModel.nextTemperature(20, 10, null, false, 60, MID);
-        assertThat(t).isCloseTo(10 + 10 * Math.exp(-60.0 / 180), within(0.001));
+        assertThat(t).isCloseTo(eq + (20 - eq) * Math.exp(-60.0 / 180), within(0.001));
+    }
+
+    @Test
+    void unheatedRoomInWinterStaysFarAboveOutdoor() {
+        // Dışarısı −2 °C, klima yok, pencere kapalı: günlerce beklense de oda donmaz.
+        double t = RoomClimateModel.nextTemperature(21, -2, null, false, 100_000, MID);
+        assertThat(t).isCloseTo(16.4, within(0.01));
     }
 
     @Test
@@ -93,8 +102,9 @@ class ModelsTest {
     void coolIgnoredWhenBelowTarget() {
         ThermostatSetting cool = new ThermostatSetting("COOL", 24);
         assertThat(RoomClimateModel.isHvacActive(20, cool)).isFalse();
+        // klima çalışmaz: oda yalnızca pasif dengeye (20,8 °C) doğru çok az ısınır
         assertThat(RoomClimateModel.nextTemperature(20, 20, cool, false, 30, MID))
-                .isCloseTo(20, within(0.001));
+                .isBetween(20.0, 20.8);
         assertThat(RoomClimateModel.isHvacActive(25, cool)).isTrue();
     }
 

@@ -1,15 +1,23 @@
 package com.homepilot.simulation.model;
 
 /**
- * Oda sıcaklığı ve nemi. Klima çalışırken oda hedefe yaklaşır (zaman sabiti 20 dk); çalışmazken dış
- * ortama ısı kaybeder (zaman sabiti 180 dk, pencere açıkken 4 kat hızlı). Adım için kesin üstel
- * çözüm kullanılır; böylece 60× gibi büyük zaman adımlarında bile değer hedefi aşmaz ve salınmaz.
+ * Oda sıcaklığı ve nemi. Klima çalışırken oda hedefe yaklaşır (zaman sabiti 20 dk). Çalışmazken oda
+ * dış sıcaklığa değil, yalıtımlı bir evin "pasif denge" sıcaklığına yaklaşır (zaman sabiti 180 dk):
+ * duvarlar, komşu odalar ve evdekilerin ısısı yüzünden ısıtılmayan oda bile kışın ~16 °C civarında
+ * kalır, dışarıyla aynı olmaz. Pencere açıkken oda dışarıya 4 kat hızlı ısı kaybeder. Adım için
+ * kesin üstel çözüm kullanılır; böylece 60× gibi büyük zaman adımlarında bile değer hedefi aşmaz ve
+ * salınmaz.
  */
 public final class RoomClimateModel {
 
     static final double LOSS_TAU_MIN = 180;
     static final double WINDOW_FACTOR = 4;
     static final double HVAC_TAU_MIN = 20;
+
+    /** Pasif denge: 21 °C'lik ev içi tabanına dış sıcaklığın %20'si eklenir (yalıtım). */
+    static final double INDOOR_BASE = 21;
+
+    static final double OUTDOOR_SHARE = 0.2;
     static final double AUTO_DEADBAND = 0.5;
     static final double TEMP_NOISE = 0.02;
     static final double MIN_TEMP = -10;
@@ -51,11 +59,18 @@ public final class RoomClimateModel {
             next = target + (t - target) * Math.exp(-dtMinutes / HVAC_TAU_MIN);
             next = t < target ? Math.min(next, target) : Math.max(next, target);
         } else {
-            // dT/dt = (dış − T) / τ  →  kesin üstel çözüm (büyük adımda da kararlı)
+            // dT/dt = (denge − T) / τ  →  kesin üstel çözüm (büyük adımda da kararlı).
+            // Pencere açıkken denge doğrudan dış sıcaklıktır ve kayıp 4 kat hızlıdır.
+            double equilibrium = windowOpen ? outdoor : passiveEquilibrium(outdoor);
             double loss = (windowOpen ? WINDOW_FACTOR : 1) / LOSS_TAU_MIN;
-            next = outdoor + (t - outdoor) * Math.exp(-loss * dtMinutes);
+            next = equilibrium + (t - equilibrium) * Math.exp(-loss * dtMinutes);
         }
         return clamp(next + rng.noise(TEMP_NOISE), MIN_TEMP, MAX_TEMP);
+    }
+
+    /** Isıtılıp soğutulmayan, penceresi kapalı odanın uzun sürede ulaşacağı sıcaklık. */
+    public static double passiveEquilibrium(double outdoor) {
+        return INDOOR_BASE + (outdoor - INDOOR_BASE) * OUTDOOR_SHARE;
     }
 
     public static double nextHumidity(
