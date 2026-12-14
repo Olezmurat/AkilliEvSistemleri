@@ -17,7 +17,7 @@ const base: EventDto = {
 
 describe('describeEvent', () => {
   it('describesCommandAndEachActorType', () => {
-    expect(describeEvent(base)).toEqual({ what: 'Parlaklık %40', who: 'Ev Sahibi' })
+    expect(describeEvent(base)).toEqual({ what: 'Parlaklık %40', who: 'Ev Sahibi', denied: false })
     expect(describeEvent({ ...base, actorType: 'AUTOMATION', actorName: 'Gece' }).who).toBe('Otomasyon: Gece')
     expect(describeEvent({ ...base, actorType: 'SCENE', actorName: 'Eve geldim' }).who).toBe(
       'Sahne: Eve geldim',
@@ -38,5 +38,17 @@ describe('describeEvent', () => {
   it('describesOtherCommands', () => {
     expect(describeEvent({ ...base, action: 'SET_POWER', payload: true }).what).toBe('Aç')
     expect(describeEvent({ ...base, action: 'LOCK', payload: null }).what).toBe('Kilitle')
+  })
+})
+
+describe('describeEvent ACCESS_DENIED', () => {
+  it('describesBlockedChildAttempt', () => {
+    const e = {
+      ...base,
+      actorName: 'Ece',
+      action: 'ACCESS_DENIED',
+      payload: { action: 'SET_POWER', value: true },
+    }
+    expect(describeEvent(e)).toEqual({ what: 'Aç denemesi engellendi', who: 'Ece', denied: true })
   })
 })

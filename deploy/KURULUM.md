@@ -192,7 +192,23 @@ systemctl status homepilot caddy
 - `homepilot.sse.connections`
 - `homepilot.device.command`
 
-## 9. Telefonda kullanma ve bildirimler
+## 9. Ev sahibi şifresini unutursa
+
+Sırasıyla:
+
+1. **Evde başka ev sahibi varsa** o kişi **Ayarlar → Kullanıcılar**'dan yeni şifre verir.
+2. **Kurtarma kodu varsa** giriş ekranında **Şifremi unuttum → kurtarma kodunla sıfırla**. Kodlar **Ayarlar → Hesap güvenliği**'nden önceden alınır; her biri bir kez çalışır.
+3. **Hiçbiri yoksa: fiziksel sıfırlama.** Sunucuya erişimi olan kişi `/etc/homepilot/homepilot.env` dosyasına şunları yazar:
+
+   ```bash
+   HOMEPILOT_ADMIN_USERNAME=kullanici-adi     # şifresi unutulan ev sahibi
+   HOMEPILOT_ADMIN_PASSWORD=yeni-gecici-sifre
+   HOMEPILOT_ADMIN_RESET=true
+   ```
+
+   `sudo systemctl restart homepilot` ile yeniden başlatınca bu hesap ev sahibi olur ve şifresi yeni şifreye döner (hesap yoksa oluşturulur). Giriş yaptıktan sonra **`HOMEPILOT_ADMIN_RESET` satırını silip yeniden başlatın**; yoksa her açılışta şifre sıfırlanır.
+
+## 10. Telefonda kullanma ve bildirimler
 
 HomePilot telefona uygulama gibi eklenebilir; kuralların bildirimleri uygulama kapalıyken de gelir. Bunun için site HTTPS ile açılmalı (6. adım) ve 3. adımdaki VAPID anahtarları girilmiş olmalı.
 

@@ -5,7 +5,7 @@ import { NotificationMenu } from './NotificationMenu'
 import { installPushEnv, removePushEnv } from './pushTestEnv'
 import { jsonResponse, mockApi, renderWithProviders } from '../../test/render'
 
-const PUBLIC_KEY = 'BJa3c8bCLWosdSBhcOoEiiLcgcLMF6HF-k-e_-aTwG0gToIkImr5oc4HYVzDcqPFA1R2158xni6vN-2CGtEjnBw'
+const PUBLIC_KEY = 'BNZB91MSzQi2TV0DoRBzpHTryIvc-7JJ7cqAMQiGMSfwwOJQHxt9CeNc3UZKcurujkXAv-dxfLmsK9-Gu89A390'
 
 function decodeKey(key: string) {
   const b64 = key.replace(/-/g, '+').replace(/_/g, '/')

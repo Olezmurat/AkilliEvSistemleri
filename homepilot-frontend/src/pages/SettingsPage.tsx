@@ -4,6 +4,7 @@ import { Navigate } from 'react-router'
 import type { User } from '../api/types'
 import { Header } from '../components/Header'
 import { useMe } from '../features/auth/useMe'
+import { AccountSafety } from '../features/settings/AccountSafety'
 import { ResetRequests } from '../features/settings/ResetRequests'
 import { SimulationSettings } from '../features/settings/SimulationSettings'
 import { UserForm } from '../features/settings/UserForm'
@@ -33,6 +34,8 @@ export default function SettingsPage() {
             <SimulationSettings />
           </div>
         </section>
+
+        {users.data && <AccountSafety users={users.data} />}
 
         <section aria-labelledby="users-title" className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

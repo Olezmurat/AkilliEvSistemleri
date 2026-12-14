@@ -88,6 +88,49 @@ describe('LoginPage', () => {
     expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
   })
 
+  it('ownerRecoversWithCode', async () => {
+    let sent: unknown = null
+    mockApi({
+      'GET /auth/me': () => jsonResponse(401, {}),
+      'POST /auth/recover': (init) => {
+        sent = JSON.parse(String(init!.body))
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderWithProviders(<AppRoutes />, { route: '/login' })
+
+    await userEvent.type(await screen.findByLabelText('Kullanıcı adı'), 'anne')
+    await userEvent.click(screen.getByRole('button', { name: 'Şifremi unuttum' }))
+    await userEvent.click(screen.getByRole('button', { name: 'kurtarma kodunla sıfırla' }))
+    expect(screen.getByLabelText('Kullanıcı adı')).toHaveValue('anne')
+    await userEvent.type(screen.getByLabelText('Kurtarma kodu'), 'ABCD-2345')
+    await userEvent.type(screen.getByLabelText('Yeni şifre'), 'yeni-sifre')
+    await userEvent.click(screen.getByRole('button', { name: 'Şifremi sıfırla' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Şifren değişti')
+    expect(sent).toEqual({ username: 'anne', code: 'ABCD-2345', newPassword: 'yeni-sifre' })
+    await userEvent.click(screen.getByRole('button', { name: 'Girişe git' }))
+    expect(screen.getByLabelText('Kullanıcı adı')).toHaveValue('anne')
+    expect(screen.getByRole('button', { name: 'Giriş yap' })).toBeInTheDocument()
+  })
+
+  it('wrongRecoveryCodeShowsError', async () => {
+    mockApi({
+      'GET /auth/me': () => jsonResponse(401, {}),
+      'POST /auth/recover': () => jsonResponse(401, { detail: 'Kullanıcı adı veya kurtarma kodu hatalı' }),
+    })
+    renderWithProviders(<AppRoutes />, { route: '/login' })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Şifremi unuttum' }))
+    await userEvent.click(screen.getByRole('button', { name: 'kurtarma kodunla sıfırla' }))
+    await userEvent.type(screen.getByLabelText('Kullanıcı adı'), 'anne')
+    await userEvent.type(screen.getByLabelText('Kurtarma kodu'), 'AAAA-AAAA')
+    await userEvent.type(screen.getByLabelText('Yeni şifre'), 'yeni-sifre')
+    await userEvent.click(screen.getByRole('button', { name: 'Şifremi sıfırla' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('kurtarma kodu hatalı')
+  })
+
   it('showsPosterBesideTheForm', async () => {
     mockApi({ 'GET /auth/me': () => jsonResponse(401, {}) })
     renderWithProviders(<AppRoutes />, { route: '/login' })

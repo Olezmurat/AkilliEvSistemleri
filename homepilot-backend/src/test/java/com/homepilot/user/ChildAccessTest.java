@@ -90,6 +90,25 @@ class ChildAccessTest extends ApiTest {
     }
 
     @Test
+    void deniedAttemptIsRecordedInHistory() throws Exception {
+        MockHttpSession owner = loginAsOwner();
+        long childId = createChild(owner, "Çocuk Odası");
+        MockHttpSession child = login("cocuk", PASSWORD);
+        long lamp = id("devices", "Salon Lambası");
+
+        send(post("/api/v1/devices/" + lamp + "/commands"), child, POWER_ON)
+                .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/events").param("deviceId", "" + lamp).session(owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].action").value("ACCESS_DENIED"))
+                .andExpect(jsonPath("$.items[0].actorId").value(childId))
+                .andExpect(jsonPath("$.items[0].actorName").value("Ece"))
+                .andExpect(jsonPath("$.items[0].payload.action").value("SET_POWER"))
+                .andExpect(jsonPath("$.items[0].payload.value").value(true));
+    }
+
+    @Test
     void roomChangeAppliesWithoutNewLogin() throws Exception {
         MockHttpSession owner = loginAsOwner();
         long childId = createChild(owner, "Çocuk Odası");

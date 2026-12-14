@@ -20,20 +20,23 @@
 - [Testler](#testler)
 - [Yayına alma](#yayına-alma)
 - [Proje yapısı](#proje-yapısı)
+- [Geliştirenler](#geliştirenler)
+- [Lisans](#lisans)
 
 ## Özellikler
 
 | | |
 |---|---|
-| **Canlı 3D ev** | Odalar ve cihazlar etkileşimli bir 3D modelde. Eve tıklayıp içini açabilir, odaya girebilir, cihaza dokunup açıp kapatabilirsiniz. Ev, Sıcaklık ve Enerji görünümleri var; gün ışığı simülasyon saatine göre değişir. |
-| **Cihaz simülasyonu** | Işık, termostat ve klima, perde, akıllı priz (araç şarjı dahil), kapı kilidi, fırın, çamaşır makinesi, vantilatör, robot süpürge ve kapı, pencere, hareket, duman, gaz, su kaçağı sensörleri. Oda sıcaklığı dış havaya, açık pencereye ve klimaya göre her adımda yeniden hesaplanır. |
+| **Canlı 3D ev** | Odalar ve cihazlar etkileşimli bir 3D modelde. Eve tıklayıp içini açabilir, odaya girebilir, cihaza dokunup açıp kapatabilirsiniz. Ev, Sıcaklık ve Enerji görünümleri var; gün ışığı simülasyon saatine göre değişir. Kalite (Düşük, Orta, Yüksek) panelden seçilir; bilgisayarda orta, telefonda düşük başlar. |
+| **Cihaz simülasyonu** | Işık, termostat ve klima, perde, akıllı priz (araç şarjı dahil), kapı kilidi, fırın, çamaşır makinesi, vantilatör, robot süpürge ve kapı, pencere, hareket, duman, gaz, su kaçağı sensörleri. Oda sıcaklığı dış havaya, açık pencereye ve klimaya göre her adımda yeniden hesaplanır; ısıtılmayan oda yalıtımlı bir ev gibi dışarıdan daha ılık kalır. |
 | **Anlık güncelleme** | Bir değişiklik Server-Sent Events ile bütün açık ekranlara anında yansır. |
 | **Otomasyon ve sahneler** | Saat aralığı, sensör eşiği ve cihaz durumu koşullu kurallar ("Gece giriş kapısı açılırsa haber ver" gibi). "Eve geldim", "İyi geceler" gibi tek dokunuşluk sahneler. |
 | **Güneş ve batarya** | Çatı panellerinin üretimi, 10 kWh ev bataryası (fazla güneşi depolar, %20 rezervin altına inmez) ve bataryanın kaç saat yeteceği ya da ne zaman dolacağı. |
 | **Geçmiş ve enerji** | Sensör grafikleri (1 saat, 24 saat, 7 gün), saatlik enerji tüketimi ve kimin neyi değiştirdiğini gösteren olay kaydı. |
-| **Aile hesapları** | Ev sahibi, üye ve çocuk rolleri. Çocuk hesabı evin tamamını görür ama yalnızca kendi odasındaki cihazları kullanabilir ve sahne çalıştıramaz. Yetkiler sunucuda denetlenir. "Şifremi unuttum" isteği ev sahibine düşer, ev sahibi Ayarlar'dan yeni şifre verir. |
+| **Aile hesapları** | Ev sahibi, üye ve çocuk rolleri. Çocuk hesabı evin tamamını görür ama yalnızca kendi odasındaki cihazları kullanabilir ve sahne çalıştıramaz; engellenen denemeler olay kaydına düşer. Yetkiler sunucuda denetlenir. |
+| **Hesap kurtarma** | Katmanlı: "Şifremi unuttum" isteği ev sahibine düşer ve ev sahibi yeni şifre verir. Ev sahibi şifresini unutursa evdeki diğer ev sahibi sıfırlar. Başka ev sahibi yoksa önceden alınmış tek seferlik kurtarma kodu kullanılır. Kod da yoksa sunucuya erişimi olan kişi fiziksel sıfırlama yapar (`HOMEPILOT_ADMIN_RESET`). Evde tek ev sahibi kaldığında Ayarlar uyarır. |
 | **Telefon uygulaması (PWA)** | Ana ekrana eklenebilir, çevrimdışı sayfası var, Web Push ile bildirim gönderir. Açık ve koyu tema destekler; dokunmatik ekrana uygundur. |
-| **Güvenlik** | Oturum tabanlı giriş, CSRF koruması, art arda hatalı girişte geçici kilit, BCrypt ile saklanan parolalar. |
+| **Güvenlik** | Oturum tabanlı giriş, CSRF koruması, art arda hatalı girişte geçici kilit, BCrypt ile saklanan parolalar ve kurtarma kodları. Gizli anahtarlar depoda değil, ortam değişkenlerinde. |
 
 ## Ekran görüntüleri
 
@@ -115,19 +118,22 @@ bash scripts/yerel.sh          # gerekirse derler ve http://localhost:8080'de a�
 bash scripts/yerel.sh derle    # JAR'ı yeniden üretir
 ```
 
+Uygulama yalnızca bu bilgisayardan (`127.0.0.1`) erişilecek şekilde açılır. Bildirim (VAPID) anahtarları ilk açılışta üretilir ve depo dışında, `~/.homepilot/vapid-yerel.properties` dosyasında saklanır.
+
 Bu betik ayrı bir `homepilot_yerel` veritabanını gerekirse kendisi oluşturur; geliştirme verisine dokunmaz. Bunun için PostgreSQL'in `postgres` yönetici şifresini bilmesi gerekir: varsayılan `homepilot_dev`, farklıysa `PG_SUPERUSER_PASSWORD=... bash scripts/yerel.sh` ile verin.
 
 ## Hazır hesaplar
 
-Geliştirme (`dev`) ve yerel (`yerel`) profilleri açılışta şu üç hesabı hazırlar:
+Geliştirme (`dev`) ve yerel (`yerel`) profilleri açılışta dört kişilik bir aileyi hazırlar:
 
-| Rol | Kullanıcı adı | Parola | Yetki |
-|---|---|---|---|
-| Ev sahibi | `evsahibi` | `evsahibi123` | Her şey: cihazlar, otomasyonlar, kullanıcılar, ayarlar |
-| Üye | `uye` | `uye123` | Cihazlar, sahneler ve otomasyonlar |
-| Çocuk | `cocuk` | `cocuk123` | Yalnızca Çocuk Odası'ndaki cihazlar |
+| Kişi | Rol | Kullanıcı adı | Parola | Yetki |
+|---|---|---|---|---|
+| Ayşe (Anne) | Ev sahibi | `anne` | `anne123` | Her şey: cihazlar, otomasyonlar, kullanıcılar, ayarlar |
+| Mehmet (Baba) | Ev sahibi | `baba` | `baba123` | Anneyle aynı; biri şifresini unutursa diğeri sıfırlar |
+| Ece | Çocuk | `ece` | `ece123` | Yalnızca Çocuk Odası'ndaki cihazlar |
+| Hasan Dede | Üye | `dede` | `dede123` | Cihazlar, sahneler ve otomasyonlar |
 
-> Bu parolalar yalnızca kendi bilgisayarınızda deneme içindir. Bu iki profilde uygulama her açılışta üç hesabı bu parolalara geri döndürür; bir şifre unutulursa uygulamayı yeniden başlatmak yeter. Üretimde ilk ev sahibi hesabı ortam değişkenleriyle oluşturulur (bkz. [Yayına alma](#yayına-alma)).
+> Bu parolalar yalnızca kendi bilgisayarınızda deneme içindir. Bu iki profilde uygulama her açılışta hesapları bu parolalara geri döndürür; bir şifre unutulursa uygulamayı yeniden başlatmak yeter. Üretimde ilk ev sahibi hesabı ortam değişkenleriyle oluşturulur (bkz. [Yayına alma](#yayına-alma)).
 
 ## Testler
 
@@ -174,3 +180,14 @@ cd homepilot-backend && ./mvnw -B -Pwith-frontend package -DskipTests
 ├── docs/VERI-AKISI.md        Veri akışı, veritabanı ve örnek sorgular
 └── docs/ekran/               README ekran görüntüleri
 ```
+
+## Geliştirenler
+
+| | |
+|---|---|
+| **Berk Coşkun Mermer** | Geliştirici |
+| **Murat Ölez** | Geliştirici |
+
+## Lisans
+
+[MIT](LICENSE)

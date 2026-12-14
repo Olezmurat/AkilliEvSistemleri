@@ -131,7 +131,16 @@ export function LoginPage() {
 
         <div className="[grid-area:form] lg:self-end">
           {forgot ? (
-            <ForgotPassword initialUsername={username} field={field} onBack={() => setForgot(false)} />
+            <ForgotPassword
+              initialUsername={username}
+              field={field}
+              onBack={() => setForgot(false)}
+              onRecovered={(name) => {
+                setUsername(name)
+                setPassword('')
+                setForgot(false)
+              }}
+            />
           ) : (
             <form
               onSubmit={submit}
@@ -210,6 +219,12 @@ export function LoginPage() {
           ))}
         </ul>
       </div>
+      <footer
+        className="rise relative mt-8 text-center text-[13px] text-neutral-500"
+        style={{ animationDelay: '700ms' }}
+      >
+        Berk Coşkun Mermer ve Murat Ölez tarafından geliştirildi
+      </footer>
     </main>
   )
 }

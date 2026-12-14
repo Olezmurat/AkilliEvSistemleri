@@ -22,9 +22,9 @@ Bu belge, uygulamadaki verinin nereden geldiğini, nasıl işlendiğini ve verit
 
 ## 2. Veritabanı nasıl oluşuyor?
 
-- Tablolar uygulama açılırken **Flyway** ile oluşturulur: `src/main/resources/db/migration/V1__...sql` ile `V17__...sql` arası dosyalar sırayla çalışır.
+- Tablolar uygulama açılırken **Flyway** ile oluşturulur: `src/main/resources/db/migration/V1__...sql` ile `V18__...sql` arası dosyalar sırayla çalışır.
 - Flyway hangi dosyayı çalıştırdığını `flyway_schema_history` tablosunda tutar. Bu yüzden her dosya bir kez çalışır.
-- Çalışmış bir göç dosyası değiştirilmez; her değişiklik yeni bir dosyadır. Örneğin `V17` "Şifremi unuttum" sütununu ekler.
+- Çalışmış bir göç dosyası değiştirilmez; her değişiklik yeni bir dosyadır. Örneğin `V17` "Şifremi unuttum" sütununu, `V18` ev sahibi kurtarma kodları tablosunu ekler.
 - Başlangıç verisi (odalar, cihazlar, sensörler, hazır otomasyonlar) de bu dosyalardadır, örneğin `V2__seed_home.sql` ve `V3__sensors.sql`.
 
 ### Tablolar
@@ -34,13 +34,14 @@ Bu belge, uygulamadaki verinin nereden geldiğini, nasıl işlendiğini ve verit
 | `users` | Kullanıcılar: kullanıcı adı, BCrypt ile özetlenmiş şifre, rol (OWNER / MEMBER / CHILD), çocuğun odası, şifre sıfırlama isteği |
 | `rooms` | Odalar |
 | `devices` | Cihazlar. Durum `state` sütununda **JSONB** olarak tutulur (ör. `{"on": true, "brightness": 70}`); `version` sütunu eşzamanlı yazmaları korur |
-| `device_events` | Olay kaydı: hangi cihazda, kim (`USER`, `AUTOMATION`, `SCENE`, `SIMULATION`), ne yaptı, ne zaman |
+| `device_events` | Olay kaydı: hangi cihazda, kim (`USER`, `AUTOMATION`, `SCENE`, `SIMULATION`), ne yaptı, ne zaman. Çocuğun engellenen denemeleri de `ACCESS_DENIED` olarak buraya yazılır |
 | `sensors` | Sensörler ve **son değerleri** (`last_value`) |
 | `sensor_readings` | Sensör geçmişi: her sensör için **dakikalık özet** (ortalama, en düşük, en yüksek) |
 | `automation_rules` | Kurallar. Tetikleyici, koşullar ve aksiyonlar JSONB olarak tutulur, ayrıca son çalışma zamanı ve bekleme süresi |
 | `scenes` | Sahneler ("Eve geldim", "İyi geceler" gibi) |
 | `simulation_settings` | Simülasyon hızı, duraklatma, mevsim ve simüle saat |
 | `push_subscriptions` | Telefon bildirim abonelikleri |
+| `recovery_codes` | Ev sahibi kurtarma kodları: yalnızca BCrypt özeti ve kullanıldığı zaman |
 
 ## 3. Sensör verisi nereden geliyor?
 
@@ -51,7 +52,7 @@ Kaynak: `simulation/SimulationTicker.java` (adım), `simulation/model/` (modelle
 1. **Saat ilerler.** Simüle saat (`SimClock`), adım süresi × hız kadar ileri gider.
 2. **Dış sıcaklık** (`OutdoorModel`) günlük bir sinüs eğrisinden hesaplanır: en düşük 03:00'te, en yüksek 15:00'te. Aralığı seçilen mevsim belirler (Kış −2…6 °C, Yaz 20…34 °C gibi).
 3. **Kapı ve pencereler** (`OccupancyModel`) olasılıkla açılıp kapanır. Giriş kapısı kilitliyse açılmaz.
-4. **Oda sıcaklığı** (`RoomClimateModel`) bir önceki sıcaklıktan hesaplanır: dış havaya doğru yavaşça yaklaşır, termostat açıksa hedefe doğru çekilir, pencere açıksa daha hızlı soğur.
+4. **Oda sıcaklığı** (`RoomClimateModel`) bir önceki sıcaklıktan hesaplanır. Termostat çalışıyorsa oda hedefe çekilir. Çalışmıyorsa oda dış sıcaklığa değil, yalıtımlı bir evin denge sıcaklığına yaklaşır: `21 + (dış − 21) × 0,2`. Böylece dışarısı −2 °C iken ısıtılmayan oda yaklaşık 16 °C'de kalır, dışarıyla aynı olmaz. Pencere açıksa oda doğrudan dış sıcaklığa ve 4 kat hızlı yaklaşır.
 5. **Nem, hareket, enerji, güneş:**
    - Nem banyoda ve belirli saatlerde artar.
    - Hareket saatine göre olasılıklıdır.
@@ -159,6 +160,8 @@ Kaynak: `config/SecurityConfig.java`, `auth/`
 - **CSRF koruması:** Yazma isteklerinde `X-XSRF-TOKEN` başlığı zorunludur.
 - **Roller sunucuda denetlenir:** Ayarlar ve kullanıcılar yalnızca ev sahibine açıktır. Çocuk yalnızca kendi odasını yönetir. Ekranda bir düğmeyi gizlemek yetmez; istek sunucuda reddedilir.
 - **Şifremi unuttum:** E-posta sunucusu yok. İstek ev sahibinin Ayarlar sayfasına düşer, ev sahibi yeni şifreyi belirler. Kullanıcı adı yanlış olsa da aynı yanıt verilir; böylece var olan kullanıcı adları denenerek bulunamaz.
+- **Ev sahibi kurtarma:** Ev sahibi şifresini unutursa önce evdeki diğer ev sahibi sıfırlar. Başka ev sahibi yoksa Ayarlar'dan önceden alınmış tek seferlik kurtarma kodu kullanılır (kodların yalnızca BCrypt özeti saklanır, hatalı denemeler girişle aynı kilide tabidir). Kod da yoksa sunucuya erişimi olan kişi `HOMEPILOT_ADMIN_RESET=true` ile fiziksel sıfırlama yapar.
+- **Engellenen denemeler kayda geçer:** Çocuk izni olmayan bir cihazı kullanmaya çalışırsa istek 403 ile reddedilir ve olay geçmişine yazılır.
 
 ## 11. Veritabanını canlı göstermek için sorgular
 

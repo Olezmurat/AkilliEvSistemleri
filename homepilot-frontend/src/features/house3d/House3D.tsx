@@ -29,7 +29,7 @@ import { describeQuick } from './quickAction'
 import { isMower } from '../devices/appliances'
 import { EntryWallContext, NightContext } from './nightContext'
 import { Ceiling } from './Roof'
-import { initialQuality, lowerQuality, QUALITY, type Quality } from './quality'
+import { QUALITY, type Quality } from './quality'
 import { Exterior, EXTERIOR, InteriorWindows } from './Exterior'
 import { RobotVacuum } from './appliances/RobotVacuum'
 import { Detector } from './appliances/SmallModels'
@@ -91,18 +91,15 @@ export interface House3DProps {
   selectedRoomId: number | null
   onSelectRoom: (roomId: number | null) => void
   onDeviceClick: (device: Device) => void
+  /** Kalite kademesi panelden seçilir; kare hızı düşerse onDecline ile bir kademe iner. */
+  quality: Quality
+  onDecline: () => void
 }
 
 export default function House3D(props: House3DProps) {
   const { rooms, theme, simTime, reducedMotion, mode, selectedRoomId, onSelectRoom, onDeviceClick } = props
+  const { quality, onDecline } = props
   const overlay = useRef<HTMLDivElement>(null)
-  const [quality, setQuality] = useState<Quality>(() =>
-    initialQuality({
-      width: window.innerWidth,
-      coarsePointer: window.matchMedia?.('(pointer: coarse)').matches ?? false,
-      deviceMemoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
-    }),
-  )
   const preset = QUALITY[quality]
   useEffect(() => setAmbientFps(preset.ambientFps), [preset.ambientFps])
   const root = useRef<HTMLDivElement>(null)
@@ -147,7 +144,7 @@ export default function House3D(props: House3DProps) {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         {/* kare hızı düşerse kalite bir kademe iner */}
-        <PerformanceMonitor onDecline={() => setQuality(lowerQuality)} />
+        <PerformanceMonitor onDecline={onDecline} />
         <SkyLights simTime={simTime} shadowMap={preset.shadowMap} />
         <Horizon simTime={simTime} />
         <CameraRig inside={selected} skipIntro={reducedMotion} onCloseChange={setClose} zoom={zoom} />

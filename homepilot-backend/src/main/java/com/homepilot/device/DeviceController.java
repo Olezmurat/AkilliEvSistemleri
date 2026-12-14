@@ -48,7 +48,7 @@ public class DeviceController {
             @PathVariable long id,
             @Valid @RequestBody CommandRequest cmd,
             @AuthenticationPrincipal User user) {
-        access.requireControl(user, id);
+        access.requireControl(user, id, cmd);
         return commands.execute(id, cmd, user.id());
     }
 }

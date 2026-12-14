@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uygulamayı bu bilgisayarda tek JAR olarak çalıştırır: PostgreSQL'i başlatır, yerel veritabanını
 # (homepilot_yerel) gerekirse oluşturur ve uygulamayı yerel profille http://localhost:8080'de açar.
-# Hazır hesaplar: evsahibi, cocuk, uye (application-yerel.yml). Ctrl+C ile durur.
+# Hazır hesaplar: anne, baba, ece, dede (application-yerel.yml). Ctrl+C ile durur.
 # Kullanım: scripts/yerel.sh [derle|sil]  (derle: JAR'ı yeniden üretir, sil: yerel veritabanını siler)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -42,5 +42,5 @@ if [ -z "$JAR" ] || [ "${1:-}" = "derle" ]; then
   JAR="$(ls -t "$BACKEND"/target/homepilot-backend-*.jar | grep -v '\.original$' | head -1)"
 fi
 
-echo "HomePilot: http://localhost:8080  (hesaplar: evsahibi / cocuk / uye, parola: kullanıcı adı + 123)"
+echo "HomePilot: http://localhost:8080  (hesaplar: anne / baba / ece / dede, parola: kullanıcı adı + 123)"
 exec java -jar "$JAR" --spring.profiles.active=yerel --server.address=127.0.0.1

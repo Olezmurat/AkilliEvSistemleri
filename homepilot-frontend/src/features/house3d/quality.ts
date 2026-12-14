@@ -1,7 +1,8 @@
 /*
  * 3D sahnenin kalite kademeleri. Ağır olanlar: ortam gölgelemesi (N8AO), parlama (Bloom), çoklu örnekleme
- * ve yüksek piksel yoğunluğu. Telefonda düşük, bilgisayarda yüksek başlar; kare hızı düşerse
- * PerformanceMonitor bir kademe indirir (geri çıkmaz: ileri geri gidip titremesin).
+ * ve yüksek piksel yoğunluğu. Telefonda düşük, bilgisayarda orta başlar (yüksek yalnızca elle seçilir:
+ * dizüstünde ilk saniyelerin takılmasını önler). Kare hızı düşerse PerformanceMonitor bir kademe indirir
+ * (geri çıkmaz: ileri geri gidip titremesin). Kullanıcı 3D panelinden kademeyi elle de seçebilir.
  */
 
 export type Quality = 'high' | 'medium' | 'low'
@@ -25,15 +26,46 @@ export const QUALITY: Record<Quality, QualityPreset> = {
   low: { dpr: [1, 1], bloom: false, ao: false, multisampling: 0, shadowMap: 1024, ambientFps: 15 },
 }
 
-/** Başlangıç kademesi: dokunmatik/dar ekran ya da az bellekli cihaz düşük, diğerleri yüksek. */
+/** Başlangıç kademesi: dokunmatik/dar ekran ya da az bellekli cihaz düşük, diğerleri orta. */
 export function initialQuality(env: {
   width: number
   coarsePointer: boolean
   deviceMemoryGb?: number
 }): Quality {
   if (env.coarsePointer || env.width < 768) return 'low'
-  if (env.deviceMemoryGb !== undefined && env.deviceMemoryGb <= 4) return 'medium'
-  return 'high'
+  if (env.deviceMemoryGb !== undefined && env.deviceMemoryGb <= 4) return 'low'
+  return 'medium'
+}
+
+export const QUALITY_OPTIONS: { value: Quality; label: string }[] = [
+  { value: 'low', label: 'Düşük' },
+  { value: 'medium', label: 'Orta' },
+  { value: 'high', label: 'Yüksek' },
+]
+
+const QUALITY_KEY = 'homepilot.3d.quality'
+
+/** Elle seçilmiş kademe varsa o, yoksa cihaza göre başlangıç kademesi. */
+export function readQuality(): Quality {
+  try {
+    const saved = localStorage.getItem(QUALITY_KEY)
+    if (saved === 'low' || saved === 'medium' || saved === 'high') return saved
+  } catch {
+    /* gizli sekme: tercih okunamaz */
+  }
+  return initialQuality({
+    width: window.innerWidth,
+    coarsePointer: window.matchMedia?.('(pointer: coarse)').matches ?? false,
+    deviceMemoryGb: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+  })
+}
+
+export function saveQuality(q: Quality) {
+  try {
+    localStorage.setItem(QUALITY_KEY, q)
+  } catch {
+    /* gizli sekme: tercih saklanmaz */
+  }
 }
 
 /** Bir kademe aşağı; en düşükte kalır. */

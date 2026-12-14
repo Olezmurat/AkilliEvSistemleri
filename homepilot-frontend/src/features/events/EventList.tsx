@@ -45,7 +45,7 @@ export function EventList({ deviceId }: { deviceId?: number }) {
     <div className="space-y-4">
       <ul aria-label="Olay geçmişi" className="divide-y divide-neutral-900/8">
         {items.map((e) => {
-          const { what, who } = describeEvent(e)
+          const { what, who, denied } = describeEvent(e)
           return (
             <li
               key={e.id}
@@ -57,7 +57,9 @@ export function EventList({ deviceId }: { deviceId?: number }) {
               <span className="min-w-0 truncate text-neutral-500">
                 {e.deviceName} · {e.roomName}
               </span>
-              <span className="text-neutral-900 max-sm:col-start-2">{what}</span>
+              <span className={`max-sm:col-start-2 ${denied ? 'text-red-700' : 'text-neutral-900'}`}>
+                {what}
+              </span>
               <span className="text-neutral-600 max-sm:col-start-2 sm:text-right">{who}</span>
             </li>
           )

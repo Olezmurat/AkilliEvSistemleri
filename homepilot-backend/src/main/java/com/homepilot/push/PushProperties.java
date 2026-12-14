@@ -1,18 +1,20 @@
 package com.homepilot.push;
 
-import org.springframework.boot.context.properties.ConfigurationProperties;
-
 /**
- * VAPID anahtarları. Üçünden biri boşsa push kapalıdır. Özel anahtar loglanmaz ve API'den dönmez.
+ * VAPID anahtarları ({@code homepilot.push}, PushConfig bağlar). Üçünden biri boşsa push kapalıdır.
+ * Özel anahtar loglanmaz ve API'den dönmez.
+ *
+ * @param localKeyFile yalnızca yerel kurulumda: anahtarlar verilmemişse üretilip saklanacağı dosya
+ *     (repo dışında). Boşsa (üretim) anahtar üretilmez.
  */
-@ConfigurationProperties("homepilot.push")
-public record PushProperties(String publicKey, String privateKey, String subject) {
+public record PushProperties(
+        String publicKey, String privateKey, String subject, String localKeyFile) {
 
     public boolean enabled() {
         return present(publicKey) && present(privateKey) && present(subject);
     }
 
-    private static boolean present(String s) {
+    static boolean present(String s) {
         return s != null && !s.isBlank();
     }
 

@@ -2,6 +2,7 @@ package com.homepilot.auth;
 
 import com.homepilot.common.ApiException.TooManyRequestsException;
 import com.homepilot.common.ApiException.UnauthorizedException;
+import com.homepilot.user.RecoveryCodeService;
 import com.homepilot.user.Role;
 import com.homepilot.user.User;
 import com.homepilot.user.UserRepository;
@@ -53,18 +54,21 @@ public class AuthController {
     private final CsrfTokenRepository csrfRepository;
     private final LoginAttemptLimiter limiter;
     private final UserRepository users;
+    private final RecoveryCodeService recovery;
 
     public AuthController(
             AuthenticationManager authenticationManager,
             SecurityContextRepository contextRepository,
             CsrfTokenRepository csrfRepository,
             LoginAttemptLimiter limiter,
-            UserRepository users) {
+            UserRepository users,
+            RecoveryCodeService recovery) {
         this.authenticationManager = authenticationManager;
         this.contextRepository = contextRepository;
         this.csrfRepository = csrfRepository;
         this.limiter = limiter;
         this.users = users;
+        this.recovery = recovery;
     }
 
     @PostMapping("/login")
@@ -113,6 +117,32 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void forgot(@Valid @RequestBody ForgotRequest req) {
         users.requestPasswordReset(req.username().strip());
+    }
+
+    public record RecoverRequest(
+            @NotBlank @Size(max = 50) String username,
+            @NotBlank @Size(max = 40) String code,
+            @NotBlank @Size(max = 200) String newPassword) {}
+
+    /**
+     * Ev sahibi kurtarma kodu ile şifre sıfırlama (evde başka ev sahibi yoksa). Hatalı denemeler
+     * girişle aynı sınıra tabidir; kullanıcı yok, ev sahibi değil ya da kod yanlış ise aynı yanıt.
+     */
+    @PostMapping("/recover")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recover(@Valid @RequestBody RecoverRequest req) {
+        String username = req.username().strip();
+        String key = "kurtarma:" + username;
+        if (limiter.isBlocked(key)) {
+            throw new TooManyRequestsException(
+                    "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin.");
+        }
+        if (!recovery.recover(username, req.code(), req.newPassword())) {
+            limiter.recordFailure(key);
+            throw new UnauthorizedException("Kullanıcı adı veya kurtarma kodu hatalı");
+        }
+        limiter.reset(key);
+        limiter.reset(username);
     }
 
     @GetMapping("/me")

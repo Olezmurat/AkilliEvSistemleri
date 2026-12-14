@@ -41,6 +41,8 @@ homepilot:
   admin:
     username: ${HOMEPILOT_ADMIN_USERNAME:}
     password: ${HOMEPILOT_ADMIN_PASSWORD:}
+    # Fiziksel sıfırlama: true ile başlatılırsa bu hesap ev sahibi olur ve şifresi yukarıdakine döner
+    reset: ${HOMEPILOT_ADMIN_RESET:false}
 
   simulation:
     tick-ms: 5000

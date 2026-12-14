@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowLeft, CircleCheck } from 'lucide-react'
 import { api } from '../../api/client'
+import { RecoverWithCode } from './RecoverWithCode'
 
 /**
  * "Şifremi unuttum": e-posta sunucusu yok; istek ev sahibinin Ayarlar sayfasına düşer, ev sahibi yeni
@@ -11,15 +12,29 @@ export function ForgotPassword({
   initialUsername,
   field,
   onBack,
+  onRecovered,
 }: {
   initialUsername: string
   field: string
   onBack: () => void
+  onRecovered: (username: string) => void
 }) {
   const [username, setUsername] = useState(initialUsername)
+  const [withCode, setWithCode] = useState(false)
   const send = useMutation({
     mutationFn: () => api<void>('/auth/forgot', { method: 'POST', body: JSON.stringify({ username }) }),
   })
+
+  if (withCode) {
+    return (
+      <RecoverWithCode
+        initialUsername={username}
+        field={field}
+        onBack={() => setWithCode(false)}
+        onDone={onRecovered}
+      />
+    )
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -73,7 +88,15 @@ export function ForgotPassword({
             İstek gönder
           </button>
           <p className="text-[13px] leading-snug text-neutral-500">
-            Ev sahibiysen şifreni evdeki başka bir ev sahibi sıfırlayabilir.
+            Ev sahibiysen şifreni evdeki başka bir ev sahibi sıfırlayabilir. Başka ev sahibi yoksa{' '}
+            <button
+              type="button"
+              onClick={() => setWithCode(true)}
+              className="rounded-sm text-lamp-ink underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lamp"
+            >
+              kurtarma kodunla sıfırla
+            </button>
+            .
           </p>
         </>
       )}
